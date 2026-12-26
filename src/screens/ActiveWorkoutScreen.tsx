@@ -1,0 +1,676 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  Link2,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Sun,
+  Timer,
+  Trash2,
+  TrendingUp,
+  Unlink,
+  X,
+} from 'lucide-react'
+import { EXERCISES_BY_ID } from '../data/svetaProgram'
+import { ExerciseSwapSheet } from '../components/ExerciseSwapSheet'
+import { playTimerChime, unlockAudioForIos, wakeLockManager } from '../engine/audioAndWakeLock'
+import {
+  analyzeProgressiveOverload,
+  getOmniSetup,
+  getPreviousSessionSets,
+  modeUnit,
+} from '../engine/trainingEngine'
+import { useAppStore } from '../store/useAppStore'
+import type { ActiveExerciseItem } from '../types/models'
+
+interface ActiveWorkoutScreenProps {
+  onMinimize: () => void
+  onFinished: () => void
+}
+
+type ExerciseBlock =
+  | { type: 'solo'; index: number; item: ActiveExerciseItem }
+  | { type: 'superset'; groupId: string; tag: string; items: { index: number; item: ActiveExerciseItem }[] }
+
+function buildBlocks(exercises: ActiveExerciseItem[]): ExerciseBlock[] {
+  const blocks: ExerciseBlock[] = []
+  let i = 0
+  while (i < exercises.length) {
+    const cur = exercises[i]
+    if (cur.supersetGroup) {
+      const gid = cur.supersetGroup
+      const tag = cur.supersetTag ?? 'S'
+      const items: { index: number; item: ActiveExerciseItem }[] = []
+      while (i < exercises.length && exercises[i].supersetGroup === gid) {
+        items.push({ index: i, item: exercises[i] })
+        i++
+      }
+      if (items.length >= 2) {
+        blocks.push({ type: 'superset', groupId: gid, tag, items })
+      } else {
+        blocks.push({ type: 'solo', index: items[0].index, item: items[0].item })
+      }
+    } else {
+      blocks.push({ type: 'solo', index: i, item: cur })
+      i++
+    }
+  }
+  return blocks
+}
+
+const RPE_OPTIONS = [6, 7, 8, 9, 10] as const
+
+function rpePillClass(rpe: number, selected: boolean): string {
+  if (!selected) return 'rpe-pill'
+  if (rpe <= 6.5) return 'rpe-pill selected-easy'
+  if (rpe <= 8) return 'rpe-pill selected-mid'
+  if (rpe <= 9) return 'rpe-pill selected-hard'
+  return 'rpe-pill selected-max'
+}
+
+export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScreenProps) {
+  const aw = useAppStore((s) => s.activeWorkout)
+  const settings = useAppStore((s) => s.settings)
+  const workouts = useAppStore((s) => s.workouts)
+  const loggedSets = useAppStore((s) => s.loggedSets)
+
+  const switchActiveMode = useAppStore((s) => s.switchActiveMode)
+  const updateActiveSet = useAppStore((s) => s.updateActiveSet)
+  const toggleSetCompleted = useAppStore((s) => s.toggleSetCompleted)
+  const addSetToExercise = useAppStore((s) => s.addSetToExercise)
+  const removeSetFromExercise = useAppStore((s) => s.removeSetFromExercise)
+  const toggleSupersetWithNext = useAppStore((s) => s.toggleSupersetWithNext)
+  const unlinkSuperset = useAppStore((s) => s.unlinkSuperset)
+  const replaceActiveExercise = useAppStore((s) => s.replaceActiveExercise)
+  const revertReplacedExercise = useAppStore((s) => s.revertReplacedExercise)
+  const addExerciseToActive = useAppStore((s) => s.addExerciseToActive)
+  const removeExerciseFromActive = useAppStore((s) => s.removeExerciseFromActive)
+  const startRestTimer = useAppStore((s) => s.startRestTimer)
+  const adjustRestTimer = useAppStore((s) => s.adjustRestTimer)
+  const clearRestTimer = useAppStore((s) => s.clearRestTimer)
+  const finishActiveWorkout = useAppStore((s) => s.finishActiveWorkout)
+  const cancelActiveWorkout = useAppStore((s) => s.cancelActiveWorkout)
+
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [wakeLocked, setWakeLocked] = useState(false)
+  const [swapRowId, setSwapRowId] = useState<string | null>(null)
+  const [showAddPicker, setShowAddPicker] = useState(false)
+  const [showOverview, setShowOverview] = useState(true)
+  const chimeFiredForEndAt = useRef<number | null>(null)
+
+  // Always-On Screen while active workout screen is mounted
+  useEffect(() => {
+    if (!aw.isActive) return
+    let mounted = true
+    void wakeLockManager.enable().then((ok) => {
+      if (mounted) setWakeLocked(ok)
+    })
+    return () => {
+      mounted = false
+      // Only disable if workout is no longer active
+      if (!useAppStore.getState().activeWorkout.isActive) {
+        void wakeLockManager.disable()
+      }
+    }
+  }, [aw.isActive])
+
+  // 1-second ticker for elapsed time & rest timer chime
+  useEffect(() => {
+    if (!aw.isActive) return
+    const id = window.setInterval(() => {
+      const t = Date.now()
+      setNowMs(t)
+      const endAt = useAppStore.getState().activeWorkout.restTimerEndAt
+      if (endAt && t >= endAt && chimeFiredForEndAt.current !== endAt) {
+        chimeFiredForEndAt.current = endAt
+        if (useAppStore.getState().settings.soundEnabled) {
+          playTimerChime()
+        }
+        useAppStore.getState().clearRestTimer()
+      }
+    }, 500)
+    return () => window.clearInterval(id)
+  }, [aw.isActive])
+
+  const blocks = useMemo(() => buildBlocks(aw.exercises), [aw.exercises])
+
+  if (!aw.isActive) return null
+
+  const elapsedSec = Math.max(0, Math.floor((nowMs - Date.parse(aw.startedAt)) / 1000))
+  const elapsedMin = Math.floor(elapsedSec / 60)
+  const elapsedRemSec = elapsedSec % 60
+  const elapsedLabel = `${elapsedMin}:${String(elapsedRemSec).padStart(2, '0')}`
+
+  const restLeftSec = aw.restTimerEndAt
+    ? Math.max(0, Math.ceil((aw.restTimerEndAt - nowMs) / 1000))
+    : 0
+  const restProgressPct =
+    aw.restTimerEndAt && aw.restTimerTotalSec > 0
+      ? Math.max(0, Math.min(100, (restLeftSec / aw.restTimerTotalSec) * 100))
+      : 0
+
+  const unit = modeUnit(aw.gymMode)
+  const totalCompletedSets = aw.exercises.reduce(
+    (acc, ex) => acc + ex.sets.filter((s) => s.completed && !s.isWarmup).length,
+    0,
+  )
+  const totalPlannedSets = aw.exercises.reduce((acc, ex) => acc + ex.sets.length, 0)
+
+  const swapTargetEx = swapRowId
+    ? (() => {
+        const row = aw.exercises.find((e) => e.rowId === swapRowId)
+        return row ? EXERCISES_BY_ID[row.exerciseId] : undefined
+      })()
+    : undefined
+
+  const renderExerciseCard = (item: ActiveExerciseItem, index: number, insideSuperset: boolean) => {
+    const ex = EXERCISES_BY_ID[item.exerciseId]
+    if (!ex) return null
+    const setup = aw.gymMode === 'omni_x1_pro' ? getOmniSetup(ex) : null
+    const prevSets = getPreviousSessionSets(ex.id, aw.gymMode, workouts, loggedSets)
+    const prog = analyzeProgressiveOverload({
+      exercise: ex,
+      gymMode: aw.gymMode,
+      targetRepsPerSet: item.sets.map((s) => s.targetReps),
+      targetRpe: item.targetRpe,
+      previousSets: prevSets,
+    })
+
+    const nextItem = aw.exercises[index + 1]
+    const linkedWithNext = Boolean(
+      item.supersetGroup && nextItem && item.supersetGroup === nextItem.supersetGroup,
+    )
+
+    const cueText =
+      aw.gymMode === 'omni_x1_pro' && item.omniCue
+        ? `${item.coachCue ? `${item.coachCue} ` : ''}${item.omniCue}`
+        : item.coachCue || ex.techniqueHint
+
+    return (
+      <div
+        key={item.rowId}
+        className={insideSuperset ? 'card-subtle' : 'card'}
+        style={{ gap: 10, padding: insideSuperset ? 12 : 14 }}
+      >
+        {/* Exercise Title & Setup */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div className="row-between" style={{ alignItems: 'flex-start' }}>
+            <div style={{ fontWeight: 800, fontSize: 15, flex: 1 }}>
+              {index + 1}. {ex.nameRu}
+            </div>
+            <button
+              className="btn-icon"
+              style={{ width: 30, height: 30 }}
+              onClick={() => {
+                if (window.confirm(`Удалить «${ex.nameRu}» из текущей тренировки?`)) {
+                  removeExerciseFromActive(item.rowId)
+                }
+              }}
+              aria-label="Удалить упражнение"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+
+          {setup && (
+            <div className="label-xs" style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}>
+              Omni: {setup.attachmentLabel}
+              {setup.anchor !== 'none' ? ` · ${setup.anchorLabel}` : ''}
+              {setup.usesBench ? ' · Скамья' : ''}
+              {setup.defaultMode === 'assisted' ? ' · Assisted' : ''}
+            </div>
+          )}
+
+          {item.replacedFromExerciseId && (
+            <div className="row-between" style={{ gap: 6 }}>
+              <span className="badge badge-sky">{item.replacedShiftNote ?? 'Замена'}</span>
+              <button
+                className="label-xs"
+                style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}
+                onClick={() => revertReplacedExercise(item.rowId)}
+              >
+                <RotateCcw size={11} style={{ verticalAlign: 'middle' }} /> Вернуть
+              </button>
+            </div>
+          )}
+
+          {cueText && (
+            <div className="body-sm" style={{ fontSize: 12.5 }}>
+              {cueText}
+            </div>
+          )}
+
+          {prog.action !== 'none' && prog.headline && (
+            <div
+              className="row-gap"
+              style={{
+                gap: 5,
+                fontSize: 12,
+                fontWeight: 700,
+                color:
+                  prog.action === 'increase_weight'
+                    ? 'var(--accent-mint-text)'
+                    : 'var(--accent-sky-text)',
+              }}
+            >
+              <TrendingUp size={13} />
+              <span>{prog.headline}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Column headers */}
+        <div className="set-grid label-xs" style={{ fontWeight: 700, textAlign: 'center' }}>
+          <span>#</span>
+          <span>{aw.gymMode === 'omni_x1_pro' ? 'Магн.' : 'Кг'}</span>
+          <span>Повт.</span>
+          <span>✓</span>
+        </div>
+
+        {/* Sets */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {item.sets.map((s) => (
+            <div
+              key={s.id}
+              style={{
+                opacity: s.completed ? 0.78 : 1,
+                transition: 'opacity 0.15s ease',
+              }}
+            >
+              <div className="set-grid">
+                <div style={{ textAlign: 'center' }}>
+                  <span
+                    className={`badge ${s.isSpecialSet ? 'badge-amber' : 'badge-neutral'} tabular`}
+                    style={{ padding: '4px 7px' }}
+                  >
+                    {s.setIndex}
+                  </span>
+                </div>
+
+                <input
+                  className="set-input"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder={unit}
+                  value={s.weight}
+                  onChange={(e) =>
+                    updateActiveSet(item.rowId, s.id, { weight: e.target.value })
+                  }
+                />
+
+                <input
+                  className="set-input"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder={String(s.targetReps)}
+                  value={s.reps}
+                  onChange={(e) =>
+                    updateActiveSet(item.rowId, s.id, { reps: e.target.value })
+                  }
+                />
+
+                <button
+                  className={`set-check-btn ${s.completed ? 'done' : ''}`}
+                  onClick={() => toggleSetCompleted(item.rowId, s.id)}
+                  aria-label="Отметить подход"
+                >
+                  <Check size={18} strokeWidth={2.8} />
+                </button>
+              </div>
+
+              {/* Special 5th-set / pyramid cue */}
+              {s.isSpecialSet && (
+                <div
+                  className="label-xs"
+                  style={{
+                    color: 'var(--accent-amber-text)',
+                    fontWeight: 700,
+                    paddingLeft: 38,
+                    marginTop: 4,
+                  }}
+                >
+                  Спец-подход: цель {s.targetReps} повт. (смотри технику выше)
+                </div>
+              )}
+
+              {/* 1-tap RPE selector per set */}
+              <div className="rpe-row">
+                <span className="label-xs" style={{ fontWeight: 700, minWidth: 28 }}>
+                  RPE
+                </span>
+                {RPE_OPTIONS.map((r) => (
+                  <button
+                    key={r}
+                    className={rpePillClass(r, s.rpe === r)}
+                    onClick={() =>
+                      updateActiveSet(item.rowId, s.id, {
+                        rpe: s.rpe === r ? null : r,
+                      })
+                    }
+                  >
+                    {r}
+                  </button>
+                ))}
+                {item.sets.length > 1 && !s.completed && (
+                  <button
+                    className="label-xs"
+                    style={{ marginLeft: 'auto', padding: '2px 6px' }}
+                    onClick={() => removeSetFromExercise(item.rowId, s.id)}
+                    title="Убрать подход"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Footer actions: +Set, Fast Replacement, 1-tap Superset link/unlink */}
+        <div className="row-gap" style={{ flexWrap: 'wrap', gap: 6, paddingTop: 2 }}>
+          <button
+            className="btn btn-tonal btn-sm"
+            onClick={() => addSetToExercise(item.rowId)}
+          >
+            <Plus size={14} /> Подход
+          </button>
+
+          <button
+            className="btn btn-tonal btn-sm"
+            onClick={() => setSwapRowId(item.rowId)}
+          >
+            <RefreshCw size={13} /> Замена
+          </button>
+
+          {!insideSuperset && (
+            <button
+              className="btn btn-tonal btn-sm"
+              onClick={() => startRestTimer(item.restSeconds, `Отдых · ${ex.nameRu}`)}
+            >
+              <Timer size={13} /> {item.restSeconds}с
+            </button>
+          )}
+
+          {nextItem && (
+            <button
+              className={`btn btn-sm ${linkedWithNext ? 'btn-outline' : 'btn-tonal'}`}
+              style={{ marginLeft: 'auto' }}
+              onClick={() => toggleSupersetWithNext(index)}
+            >
+              {linkedWithNext ? (
+                <>
+                  <Unlink size={13} /> Разделить
+                </>
+              ) : (
+                <>
+                  <Link2 size={13} /> Суперсет
+                </>
+              )}
+            </button>
+          )}
+
+          {!nextItem && item.supersetGroup && (
+            <button
+              className="btn btn-outline btn-sm"
+              style={{ marginLeft: 'auto' }}
+              onClick={() => unlinkSuperset(item.rowId)}
+            >
+              <Unlink size={13} /> Разделить
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="active-workout-overlay">
+      {/* Sticky Top Header */}
+      <div className="active-header">
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="row-gap" style={{ gap: 6 }}>
+            <span className="badge badge-coral tabular">{elapsedLabel}</span>
+            <span className="badge badge-mint tabular">
+              {totalCompletedSets}/{totalPlannedSets} подх.
+            </span>
+            {wakeLocked && (
+              <span className="label-xs" title="Экран не гаснет во время тренировки">
+                <Sun size={12} style={{ verticalAlign: 'middle' }} /> On
+              </span>
+            )}
+          </div>
+          <div
+            style={{
+              fontWeight: 800,
+              fontSize: 16,
+              marginTop: 3,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {aw.title}
+          </div>
+        </div>
+
+        <div className="row-gap" style={{ gap: 6 }}>
+          <button
+            className="btn btn-mint btn-sm"
+            onClick={() => {
+              if (
+                totalCompletedSets === 0 &&
+                !window.confirm('Пока нет отмеченных подходов. Всё равно завершить?')
+              ) {
+                return
+              }
+              finishActiveWorkout()
+              onFinished()
+            }}
+          >
+            Финиш
+          </button>
+          <button className="btn-icon" onClick={onMinimize} aria-label="Свернуть">
+            <ChevronDown size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* Live Rest Timer Banner */}
+      {aw.restTimerEndAt && (
+        <div className="rest-banner">
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="row-between">
+              <span
+                className="label-xs"
+                style={{
+                  fontWeight: 700,
+                  color: 'var(--accent-coral-text)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {aw.restTimerLabel}
+              </span>
+              <span
+                className="tabular"
+                style={{ fontWeight: 800, fontSize: 20, color: 'var(--accent-coral-text)' }}
+              >
+                {Math.floor(restLeftSec / 60)}:{String(restLeftSec % 60).padStart(2, '0')}
+              </span>
+            </div>
+            <div className="rest-progress-track">
+              <div className="rest-progress-fill" style={{ width: `${restProgressPct}%` }} />
+            </div>
+          </div>
+
+          <div className="row-gap" style={{ gap: 4 }}>
+            <button className="btn btn-tonal btn-sm" onClick={() => adjustRestTimer(-15)}>
+              -15
+            </button>
+            <button className="btn btn-tonal btn-sm" onClick={() => adjustRestTimer(15)}>
+              +15
+            </button>
+            <button className="btn-icon" onClick={clearRestTimer} aria-label="Пропустить отдых">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Scrollable Workout Content */}
+      <div
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          padding: '12px 14px calc(env(safe-area-inset-bottom, 16px) + 40px)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
+        }}
+      >
+        {/* Live Mode Switcher (Omni X1 ↔ Зал) */}
+        <div className="segmented">
+          <button
+            className={`seg-option ${aw.gymMode === 'omni_x1_pro' ? 'active-omni' : ''}`}
+            onClick={() => {
+              unlockAudioForIos()
+              switchActiveMode('omni_x1_pro')
+            }}
+          >
+            Omni X1 (магн.)
+          </button>
+          <button
+            className={`seg-option ${aw.gymMode === 'free_weights' ? 'active-gym' : ''}`}
+            onClick={() => {
+              unlockAudioForIos()
+              switchActiveMode('free_weights')
+            }}
+          >
+            Зал (кг)
+          </button>
+        </div>
+
+        {/* Coach Overview collapsible card */}
+        {aw.coachOverview && (
+          <div className="card-subtle" style={{ padding: '10px 12px' }}>
+            <button
+              className="row-between"
+              style={{ width: '100%' }}
+              onClick={() => setShowOverview((v) => !v)}
+            >
+              <span className="row-gap label-xs" style={{ fontWeight: 700, color: 'var(--accent-amber-text)' }}>
+                <Info size={14} /> Правила тренировки
+              </span>
+              {showOverview ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+            {showOverview && <p className="body-sm">{aw.coachOverview}</p>}
+          </div>
+        )}
+
+        {/* Exercises & Grouped Supersets/Trisets */}
+        {blocks.map((block) => {
+          if (block.type === 'solo') {
+            return renderExerciseCard(block.item, block.index, false)
+          }
+
+          const maxRest = Math.max(...block.items.map((x) => x.item.restSeconds))
+          const groupTitle =
+            block.items.length >= 3 ? `ТРИСЕТ ${block.tag}` : `СУПЕРСЕТ ${block.tag}`
+
+          return (
+            <div key={block.groupId} className="card" style={{ padding: 12, gap: 10 }}>
+              <div className="row-between">
+                <div className="row-gap" style={{ gap: 6 }}>
+                  <Link2 size={15} style={{ color: 'var(--accent-coral-text)' }} />
+                  <span
+                    style={{
+                      fontWeight: 800,
+                      fontSize: 12.5,
+                      color: 'var(--accent-coral-text)',
+                      letterSpacing: '0.04em',
+                    }}
+                  >
+                    {groupTitle}
+                  </span>
+                </div>
+                <button
+                  className="btn btn-tonal btn-sm"
+                  onClick={() =>
+                    startRestTimer(
+                      maxRest,
+                      `Отдых после ${block.items.length >= 3 ? 'трисета' : 'суперсета'} ${block.tag}`,
+                    )
+                  }
+                >
+                  <Timer size={13} /> Отдых {maxRest}с
+                </button>
+              </div>
+
+              <div className="superset-group">
+                {block.items.map((entry) =>
+                  renderExerciseCard(entry.item, entry.index, true),
+                )}
+              </div>
+            </div>
+          )
+        })}
+
+        {/* Bottom Actions */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
+          <button
+            className="btn btn-tonal btn-full"
+            onClick={() => setShowAddPicker(true)}
+          >
+            <Plus size={16} /> Добавить упражнение
+          </button>
+
+          <button
+            className="btn btn-danger-soft btn-full"
+            onClick={() => {
+              if (window.confirm('Отменить текущую тренировку без сохранения?')) {
+                cancelActiveWorkout()
+                onMinimize()
+              }
+            }}
+          >
+            Отменить тренировку
+          </button>
+        </div>
+      </div>
+
+      {/* Fast Exercise Replacement Sheet */}
+      {swapRowId && (
+        <ExerciseSwapSheet
+          currentExercise={swapTargetEx}
+          gymMode={aw.gymMode}
+          preferredReplacements={settings.preferredReplacements}
+          onSelect={(newExId) => {
+            replaceActiveExercise(swapRowId, newExId)
+            setSwapRowId(null)
+          }}
+          onClose={() => setSwapRowId(null)}
+        />
+      )}
+
+      {/* Add Extra Exercise Sheet */}
+      {showAddPicker && (
+        <ExerciseSwapSheet
+          gymMode={aw.gymMode}
+          preferredReplacements={settings.preferredReplacements}
+          title="Добавить в тренировку"
+          onSelect={(newExId) => {
+            addExerciseToActive(newExId)
+            setShowAddPicker(false)
+          }}
+          onClose={() => setShowAddPicker(false)}
+        />
+      )}
+    </div>
+  )
+}

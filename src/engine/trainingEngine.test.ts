@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest'
+import {
+  BIKE_TEMPLATES_BY_ID,
+  EXERCISES_BY_ID,
+  SVETA_WEEK_TEMPLATE,
+} from '../data/svetaProgram'
+import {
+  analyzeProgressiveOverload,
+  bikeErgPaceSecPer1000m,
+  calculateHrZones,
+  computeDetailedAnatomy,
+  computeRestAfterSetComplete,
+  estimateConcept2Calories,
+  estimateMaxHr,
+  getPreviousSessionSets,
+  rankReplacementCandidates,
+} from './trainingEngine'
+import type { ActiveExerciseItem, LoggedSet, Workout } from '../types/models'
+
+describe('Sveta Hybrid Training program integrity', () => {
+  it('has valid Omni and Gym exercise IDs for every planned slot and valid BikeErg templates', () => {
+    const trainingDays = new Set<number>()
+    for (const day of SVETA_WEEK_TEMPLATE) {
+      if (day.sessionType !== 'rest') trainingDays.add(day.dayOfWeek)
+      if (day.sessionType === 'strength') {
+        expect(day.exercises?.length).toBeGreaterThan(0)
+        for (const slot of day.exercises ?? []) {
+          expect(EXERCISES_BY_ID[slot.omniExerciseId], `Missing Omni ex ${slot.omniExerciseId}`).toBeDefined()
+          expect(EXERCISES_BY_ID[slot.gymExerciseId], `Missing Gym ex ${slot.gymExerciseId}`).toBeDefined()
+          expect(slot.targetRepsPerSet.length).toBeGreaterThan(0)
+        }
+      }
+      if (day.sessionType === 'bike') {
+        expect(day.bikeTemplateId && BIKE_TEMPLATES_BY_ID[day.bikeTemplateId]).toBeDefined()
+      }
+    }
+    // 6 training days (Tue-Sun) + Mon Rest
+    expect(trainingDays.size).toBe(6)
+    expect(trainingDays.has(1)).toBe(false)
+  })
+})
+
+describe('Concept2 BikeErg & HR Zones for age 49', () => {
+  it('calculates Tanaka max HR and Zone 2 fat-burn band accurately for 49yo', () => {
+    expect(estimateMaxHr(49)).toBe(174)
+    const zones = calculateHrZones(49)
+    const z2 = zones.find((z) => z.zone === 2)!
+    expect(z2.minBpm).toBe(113)
+    expect(z2.maxBpm).toBe(131)
+  })
+
+  it('estimates Concept2 PM5 calories and pace per 1000m realistically', () => {
+    // 100W -> (400+300)/60 * 45 = 525? Wait: (100*4+300)=700 kcal/hr -> 45 min = 525 kcal
+    expect(estimateConcept2Calories(45, 100)).toBe(525)
+    const pace100 = bikeErgPaceSecPer1000m(100)
+    expect(pace100).toBeGreaterThanOrEqual(148)
+    expect(pace100).toBeLessThanOrEqual(156)
+  })
+})
+
+describe('Double Progressive Overload & Mode Isolation', () => {
+  it('isolates Omni (магн.) history strictly from Gym (кг) history', () => {
+    const workouts: Workout[] = [
+      {
+        id: 'w-omni',
+        title: 'Спина + Грудь',
+        gymMode: 'omni_x1_pro',
+        startedAt: '2026-12-20T10:00:00Z',
+        finishedAt: '2026-12-20T10:50:00Z',
+        durationMin: 50,
+        totalSets: 4,
+        totalTonnage: 1200,
+      },
+      {
+        id: 'w-gym',
+        title: 'Спина + Грудь',
+        gymMode: 'free_weights',
+        startedAt: '2026-12-22T10:00:00Z',
+        finishedAt: '2026-12-22T10:50:00Z',
+        durationMin: 50,
+        totalSets: 4,
+        totalTonnage: 1800,
+      },
+    ]
+    const sets: LoggedSet[] = [
+      { id: 's1', workoutId: 'w-omni', exerciseId: 'omni-barbell-row', setIndex: 1, weight: 22, reps: 15, rpe: 8, isWarmup: false, completedAt: '2026-12-20T10:10:00Z' },
+      { id: 's2', workoutId: 'w-gym', exerciseId: 'omni-barbell-row', setIndex: 1, weight: 35, reps: 12, rpe: 8, isWarmup: false, completedAt: '2026-12-22T10:10:00Z' },
+    ]
+    const omniPrev = getPreviousSessionSets('omni-barbell-row', 'omni_x1_pro', workouts, sets)
+    const gymPrev = getPreviousSessionSets('omni-barbell-row', 'free_weights', workouts, sets)
+    expect(omniPrev[0].weight).toBe(22)
+    expect(gymPrev[0].weight).toBe(35)
+  })
+
+  it('bumps weight when reps exceeded and holds when avg RPE >= 9.5', () => {
+    const ex = EXERCISES_BY_ID['omni-barbell-row']
+    const bump = analyzeProgressiveOverload({
+      exercise: ex,
+      gymMode: 'omni_x1_pro',
+      targetRepsPerSet: [12, 12, 12],
+      targetRepsMax: 14,
+      previousSets: [
+        { weight: 24, reps: 15, rpe: 8 },
+        { weight: 24, reps: 14, rpe: 8 },
+        { weight: 24, reps: 14, rpe: 8.5 },
+      ],
+    })
+    expect(bump.action).toBe('increase_weight')
+    expect(bump.suggestedWeight).toBe(25)
+
+    const hold = analyzeProgressiveOverload({
+      exercise: ex,
+      gymMode: 'omni_x1_pro',
+      targetRepsPerSet: [12, 12, 12],
+      previousSets: [
+        { weight: 24, reps: 14, rpe: 9.5 },
+        { weight: 24, reps: 14, rpe: 10 },
+      ],
+    })
+    expect(hold.action).toBe('hold')
+    expect(hold.suggestedWeight).toBe(24)
+  })
+})
+
+describe('Superset & Triset Smart Rest Trigger', () => {
+  const makeEx = (rowId: string, group: string | null, tag: string | null, restSeconds: number, done0: boolean): ActiveExerciseItem => ({
+    rowId,
+    exerciseId: 'omni-barbell-curl',
+    supersetGroup: group,
+    supersetTag: tag,
+    restSeconds,
+    targetRpe: 8.5,
+    sets: [
+      { id: `${rowId}-s1`, setIndex: 1, targetReps: 15, weight: '14', reps: '15', rpe: 8, isWarmup: false, completed: done0 },
+    ],
+  })
+
+  it('does not trigger rest after 1st or 2nd exercise of a triset, triggers after 3rd', () => {
+    const trisetPartial = [
+      makeEx('r1', 'ss-d', 'D', 30, true),
+      makeEx('r2', 'ss-d', 'D', 30, true),
+      makeEx('r3', 'ss-d', 'D', 30, false),
+    ]
+    expect(computeRestAfterSetComplete(trisetPartial, 1, 0).shouldStartRest).toBe(false)
+
+    const trisetDone = [
+      makeEx('r1', 'ss-d', 'D', 30, true),
+      makeEx('r2', 'ss-d', 'D', 30, true),
+      makeEx('r3', 'ss-d', 'D', 30, true),
+    ]
+    const decision = computeRestAfterSetComplete(trisetDone, 2, 0)
+    expect(decision.shouldStartRest).toBe(true)
+    expect(decision.restSeconds).toBe(30)
+    expect(decision.label).toContain('трисета')
+  })
+})
+
+describe('17-region Anatomical Recovery Atlas & Smart Replacements', () => {
+  it('separates rear delts from front delts and ranks preferred replacements first', () => {
+    const nowMs = Date.parse('2026-12-26T14:00:00Z')
+    const workouts: Workout[] = [
+      {
+        id: 'w1',
+        title: 'Дельты',
+        gymMode: 'omni_x1_pro',
+        startedAt: '2026-12-26T11:00:00Z',
+        finishedAt: '2026-12-26T12:00:00Z',
+        durationMin: 60,
+        totalSets: 4,
+        totalTonnage: 800,
+      },
+    ]
+    const sets: LoggedSet[] = [
+      {
+        id: 's1',
+        workoutId: 'w1',
+        exerciseId: 'omni-rear-delt-cross',
+        setIndex: 1,
+        weight: 10,
+        reps: 25,
+        rpe: 8,
+        isWarmup: false,
+        completedAt: '2026-12-26T11:30:00Z',
+      },
+    ]
+    const map = computeDetailedAnatomy({ workouts, loggedSets: sets, bikeSessions: [], nowMs })
+    expect(map.rear_delts.status).toBe('fatigued')
+    expect(map.front_delts.status).toBe('fresh')
+    expect(map.traps.weeklySets).toBeGreaterThan(0)
+
+    const candidates = rankReplacementCandidates(
+      EXERCISES_BY_ID['omni-rear-delt-cross'],
+      { 'omni-rear-delt-cross': 'omni-rope-face-pull' },
+    )
+    expect(candidates[0].exercise.id).toBe('omni-rope-face-pull')
+    expect(candidates[0].isPreferred).toBe(true)
+  })
+})

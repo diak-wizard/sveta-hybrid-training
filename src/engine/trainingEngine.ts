@@ -1,0 +1,614 @@
+import { EXERCISES_BY_ID, EXERCISES_CATALOG, SVETA_WEEK_TEMPLATE } from '../data/svetaProgram'
+import type {
+  ActiveExerciseItem,
+  AnatomicalRegion,
+  AnatomicalRegionStatus,
+  BikeSession,
+  Exercise,
+  HrZone,
+  LoggedSet,
+  MuscleGroup,
+  OmniSetup,
+  RecoveryStatus,
+  ScheduledSession,
+  Workout,
+  WorkoutMode,
+} from '../types/models'
+
+export const OMNI_MAX_TOTAL = 120
+export const OMNI_MAX_SINGLE = 60
+
+export const MUSCLE_LABELS_RU: Record<MuscleGroup, string> = {
+  chest: 'Грудь',
+  back: 'Спина',
+  shoulders: 'Плечи',
+  biceps: 'Бицепс',
+  triceps: 'Трицепс',
+  forearms: 'Предплечья',
+  quads: 'Квадрицепсы',
+  hamstrings: 'Заднее бедро',
+  glutes: 'Ягодицы',
+  calves: 'Икры',
+  core: 'Кор',
+}
+
+export interface AnatomicalMeta {
+  region: AnatomicalRegion
+  labelRu: string
+  parentGroup: MuscleGroup
+  isFront: boolean
+  hintRu: string
+}
+
+export const ANATOMICAL_REGIONS: AnatomicalMeta[] = [
+  { region: 'upper_chest', labelRu: 'Верх груди', parentGroup: 'chest', isFront: true, hintRu: 'Наклонные жимы, подъёмы перед собой' },
+  { region: 'mid_chest', labelRu: 'Грудь (середина)', parentGroup: 'chest', isFront: true, hintRu: 'Отжимания, бабочка, сведения в кроссовере' },
+  { region: 'front_delts', labelRu: 'Передняя дельта', parentGroup: 'shoulders', isFront: true, hintRu: 'Жимы вверх, Жим Арнольда, подъёмы перед собой' },
+  { region: 'side_delts', labelRu: 'Средняя дельта', parentGroup: 'shoulders', isFront: true, hintRu: 'Махи в стороны, протяжки широким хватом' },
+  { region: 'biceps', labelRu: 'Бицепс', parentGroup: 'biceps', isFront: true, hintRu: 'Сгибания со штангой, молотки, тяги' },
+  { region: 'forearms', labelRu: 'Предплечья', parentGroup: 'forearms', isFront: true, hintRu: 'Хват в тягах, молотках и подтягиваниях' },
+  { region: 'abs', labelRu: 'Пресс и кор', parentGroup: 'core', isFront: true, hintRu: 'Стабилизация в приседах, планках и пуловерах' },
+  { region: 'quads', labelRu: 'Квадрицепсы', parentGroup: 'quads', isFront: true, hintRu: 'Разгибания сидя, узкий/фронтальный присед, Сиси-присед' },
+  { region: 'traps', labelRu: 'Трапеции', parentGroup: 'back', isFront: false, hintRu: 'Тяги к лицу, протяжки, тяга в наклоне' },
+  { region: 'rear_delts', labelRu: 'Задняя дельта', parentGroup: 'shoulders', isFront: false, hintRu: 'Бабочка назад, косичка, перекрёстные разведения' },
+  { region: 'lats', labelRu: 'Широчайшие', parentGroup: 'back', isFront: false, hintRu: 'Подтягивания, пуловер с канатом, узкие тяги к поясу' },
+  { region: 'mid_back', labelRu: 'Середина спины', parentGroup: 'back', isFront: false, hintRu: 'Тяга Т-грифа, тяга в наклоне, тяга в Хаммере' },
+  { region: 'lower_back', labelRu: 'Поясница', parentGroup: 'back', isFront: false, hintRu: 'Мёртвая тяга, гиперэкстензия, тяга в наклоне' },
+  { region: 'triceps', labelRu: 'Трицепс', parentGroup: 'triceps', isFront: false, hintRu: 'Обратные отжимания, разгибания в наклоне и из-за головы' },
+  { region: 'glutes', labelRu: 'Ягодицы', parentGroup: 'glutes', isFront: false, hintRu: 'Мост, отведения, махи, пулл-тру, выпады и сумо' },
+  { region: 'hamstrings', labelRu: 'Заднее бедро', parentGroup: 'hamstrings', isFront: false, hintRu: 'Сгибания ног лёжа, мёртвая тяга на прямых ногах' },
+  { region: 'calves', labelRu: 'Икры', parentGroup: 'calves', isFront: false, hintRu: 'Concept2 BikeErg, приседания и сгибания ног' },
+]
+
+export function modeUnit(mode: WorkoutMode): string {
+  return mode === 'omni_x1_pro' ? 'магн.' : 'кг'
+}
+
+export function modeBadge(mode: WorkoutMode): string {
+  return mode === 'omni_x1_pro' ? 'Omni X1' : 'Зал'
+}
+
+export function formatNum(v: number): string {
+  const rounded = Math.round(v * 100) / 100
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',')
+}
+
+// ─── Date & Schedule Helpers ──────────────────────────────────────────────
+
+export function toIsoDate(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export function todayIso(): string {
+  return toIsoDate(new Date())
+}
+
+export function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, (m || 1) - 1, d || 1)
+}
+
+export function addDaysIso(iso: string, days: number): string {
+  const dt = parseIsoDate(iso)
+  dt.setDate(dt.getDate() + days)
+  return toIsoDate(dt)
+}
+
+/** 1 = Mon ... 7 = Sun */
+export function isoDayOfWeek(iso: string): number {
+  const js = parseIsoDate(iso).getDay()
+  return js === 0 ? 7 : js
+}
+
+export function weekStartMonday(iso: string): string {
+  return addDaysIso(iso, -(isoDayOfWeek(iso) - 1))
+}
+
+export const DOW_SHORT_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const
+
+const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+
+export function formatRuDate(iso: string): string {
+  const dt = parseIsoDate(iso)
+  return `${dt.getDate()} ${MONTHS_RU[dt.getMonth()]}`
+}
+
+export function generateScheduleWeeks(startMondayIso: string, weeksCount = 8): ScheduledSession[] {
+  const out: ScheduledSession[] = []
+  for (let w = 1; w <= weeksCount; w++) {
+    const wMonday = addDaysIso(startMondayIso, (w - 1) * 7)
+    for (const dayTpl of SVETA_WEEK_TEMPLATE) {
+      const date = addDaysIso(wMonday, dayTpl.dayOfWeek - 1)
+      out.push({
+        id: `sched-w${w}-${dayTpl.dayKey}`,
+        weekNo: w,
+        dayKey: dayTpl.dayKey,
+        date,
+        status: 'planned',
+      })
+    }
+  }
+  return out
+}
+
+// ─── HR Zones & Concept2 BikeErg Engine (Age 49 default) ──────────────────
+
+export function estimateMaxHr(age: number, override?: number | null): number {
+  if (override && override >= 130 && override <= 210) return Math.round(override)
+  // Tanaka formula: 208 - 0.7 * age (for 49 -> 174 bpm, more accurate for 40+ athletes than 220-age)
+  return Math.round(208 - 0.7 * Math.max(18, Math.min(85, age)))
+}
+
+export function calculateHrZones(age: number, maxHrOverride?: number | null): HrZone[] {
+  const maxHr = estimateMaxHr(age, maxHrOverride)
+  return [
+    {
+      zone: 1,
+      name: 'Восстановление',
+      shortLabel: 'Z1',
+      minBpm: Math.round(maxHr * 0.55),
+      maxBpm: Math.round(maxHr * 0.65) - 1,
+      description: 'Снятие крепатуры после ног, разминка и заминка',
+    },
+    {
+      zone: 2,
+      name: 'Аэробная база и жиросжигание',
+      shortLabel: 'Z2',
+      minBpm: Math.round(maxHr * 0.65),
+      maxBpm: Math.round(maxHr * 0.75),
+      description: 'Основная зона: макс. окисление жиров, рост митохондрий, свежие ноги',
+    },
+    {
+      zone: 3,
+      name: 'Аэробный темп',
+      shortLabel: 'Z3',
+      minBpm: Math.round(maxHr * 0.75) + 1,
+      maxBpm: Math.round(maxHr * 0.84),
+      description: 'Бодрый ровный темп для роста аэробного порога',
+    },
+    {
+      zone: 4,
+      name: 'Пороговая работа',
+      shortLabel: 'Z4',
+      minBpm: Math.round(maxHr * 0.84) + 1,
+      maxBpm: Math.round(maxHr * 0.92),
+      description: 'Короткие ускорения 30/30, высокий метаболический отклик',
+    },
+    {
+      zone: 5,
+      name: 'Пик (VO2max)',
+      shortLabel: 'Z5',
+      minBpm: Math.round(maxHr * 0.92) + 1,
+      maxBpm: maxHr,
+      description: 'Не требуется для базовой программы',
+    },
+  ]
+}
+
+/**
+ * Concept2 PM5 official calorie formula:
+ * kcal/hr = (watts * 4) + 300  =>  total kcal = ((watts * 4) + 300) / 60 * durationMin
+ */
+export function estimateConcept2Calories(durationMin: number, avgWatts: number): number {
+  const safeMin = Math.max(0, durationMin)
+  const safeWatts = Math.max(30, avgWatts)
+  return Math.round(((safeWatts * 4 + 300) / 60) * safeMin)
+}
+
+/**
+ * Concept2 BikeErg pace/1000m from Watts:
+ * Concept2 BikeErg uses Watts = 2.8 / (pace_sec_per_m)^3 * 8 => pace_per_1000m = (2.8 / (watts / 8))^(1/3) * 1000
+ * Wait: on Concept2 BikeErg, pace is per 1000m where Watts = 2.80 / (split_sec / 1000)^3?
+ * Actually Concept2 official BikeErg formula: Watts = 2.80 / (t/1000)^3 where t = sec per 1000m? No, 1000m on BikeErg = 500m on RowErg,
+ * so for BikeErg: t_1000m = 1000 * cbrt(2.80 / watts) / 2 -> check: at 100W, cbrt(0.028)=0.3036 -> *500 = 151.8s = 2:32 /1000m!
+ * At 150W, cbrt(2.8/150)=0.2653 -> *500 = 132.6s = 2:13 /1000m! At 200W -> 120.5s = 2:00 /1000m! Exact PM5 match!
+ */
+export function bikeErgPaceSecPer1000m(avgWatts: number): number {
+  if (avgWatts <= 10) return 180
+  return Math.round(500 * Math.cbrt(2.8 / avgWatts))
+}
+
+export function formatPace(sec: number): string {
+  const m = Math.floor(sec / 60)
+  const s = Math.round(sec % 60)
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+export function estimateBikeErgDistanceKm(durationMin: number, avgWatts: number): number {
+  const paceSec = bikeErgPaceSecPer1000m(avgWatts)
+  if (paceSec <= 0) return 0
+  const km = (durationMin * 60) / paceSec
+  return Math.round(km * 10) / 10
+}
+
+// ─── Omni Setup Helper ────────────────────────────────────────────────────
+
+export function getOmniSetup(ex: Exercise): OmniSetup {
+  if (ex.omniSetup) return ex.omniSetup
+  return {
+    attachmentId: 'handles',
+    attachmentLabel: 'Smart Handles (2 троса)',
+    anchor: 'low',
+    anchorLabel: 'Низ',
+    usesBench: false,
+    dualCable: true,
+    defaultMode: 'standard',
+    maxLoad: OMNI_MAX_TOTAL,
+  }
+}
+
+// ─── Double Progressive Overload Engine (Weight + Reps + RPE) ─────────────
+
+export type ProgressionAction =
+  | 'increase_weight'
+  | 'increase_reps'
+  | 'hold'
+  | 'none'
+
+export interface ProgressivePlan {
+  action: ProgressionAction
+  suggestedWeight: number | null
+  weightDelta: number
+  headline: string
+  previousSummary: string
+}
+
+export interface HistoricalSet {
+  weight: number
+  reps: number
+  rpe: number | null
+}
+
+export function getPreviousSessionSets(
+  exerciseId: string,
+  gymMode: WorkoutMode,
+  workouts: Workout[],
+  loggedSets: LoggedSet[],
+): HistoricalSet[] {
+  const matchingWorkouts = workouts
+    .filter((w) => w.gymMode === gymMode)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+
+  for (const w of matchingWorkouts) {
+    const sets = loggedSets
+      .filter((s) => s.workoutId === w.id && s.exerciseId === exerciseId && !s.isWarmup)
+      .sort((a, b) => a.setIndex - b.setIndex)
+    if (sets.length > 0) {
+      return sets.map((s) => ({ weight: s.weight, reps: s.reps, rpe: s.rpe }))
+    }
+  }
+  return []
+}
+
+export function analyzeProgressiveOverload(params: {
+  exercise: Exercise
+  gymMode: WorkoutMode
+  targetRepsPerSet: number[]
+  targetRepsMax?: number
+  targetRpe?: number
+  previousSets: HistoricalSet[]
+}): ProgressivePlan {
+  const { exercise, gymMode, targetRepsPerSet, targetRepsMax, targetRpe = 8.5, previousSets } = params
+  if (previousSets.length === 0) {
+    return {
+      action: 'none',
+      suggestedWeight: null,
+      weightDelta: 0,
+      headline: '',
+      previousSummary: '',
+    }
+  }
+
+  const unit = modeUnit(gymMode)
+  const isOmni = gymMode === 'omni_x1_pro'
+  const setup = isOmni ? getOmniSetup(exercise) : null
+  const maxLoad = setup ? setup.maxLoad : Number.POSITIVE_INFINITY
+
+  const topWeight = Math.max(...previousSets.map((s) => s.weight))
+  const minRepsDone = Math.min(...previousSets.map((s) => s.reps))
+  const maxRepsDone = Math.max(...previousSets.map((s) => s.reps))
+  const rpes = previousSets.map((s) => s.rpe).filter((r): r is number => r !== null)
+  const avgRpe = rpes.length > 0 ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null
+
+  const prevRepsStr = minRepsDone === maxRepsDone ? `${previousSets.length}×${maxRepsDone}` : `${previousSets.length}×${minRepsDone}–${maxRepsDone}`
+  const previousSummary = topWeight > 0 ? `${formatNum(topWeight)} ${unit} · ${prevRepsStr}` : prevRepsStr
+
+  // Bodyweight only progression
+  if (topWeight <= 0) {
+    return {
+      action: 'increase_reps',
+      suggestedWeight: 0,
+      weightDelta: 0,
+      headline: `Прошлый раз: ${prevRepsStr} → попробуй +1 повт. в подходе`,
+      previousSummary,
+    }
+  }
+
+  // Step size calibrated for female strength progression (finer increments on isolations/delts!)
+  const isCompoundLower = exercise.movementPattern === 'squat' || exercise.movementPattern === 'hinge'
+  const step = isOmni
+    ? (setup?.dualCable && isCompoundLower && topWeight >= 25 ? 2 : 1)
+    : (exercise.equipment === 'barbell' || exercise.equipment === 'machine' ? (isCompoundLower ? 2.5 : 1.25) : 1)
+
+  const roundToStep = (w: number): number => {
+    const r = Math.round(w / step) * step
+    return Math.min(maxLoad, Math.max(step, r))
+  }
+
+  // Compare each logged set against its target (supports pyramids & 5th-set specials!)
+  const baseTarget = targetRepsPerSet[0] || 12
+  const upperGoal = targetRepsMax ? Math.max(baseTarget, targetRepsMax) : baseTarget
+  const allMetOrExceeded = previousSets.every((s, idx) => {
+    const targetForSet = targetRepsPerSet[idx] ?? baseTarget
+    return s.reps >= targetForSet
+  })
+  const exceededAny = previousSets.some((s, idx) => {
+    const targetForSet = targetRepsPerSet[idx] ?? baseTarget
+    return s.reps >= Math.max(targetForSet + 1, upperGoal)
+  })
+  const pushedToFailure = avgRpe !== null && avgRpe >= 9.5
+  const clearlyTooLight = avgRpe !== null && allMetOrExceeded && avgRpe <= Math.min(6.5, targetRpe - 1.5)
+
+  if (allMetOrExceeded && pushedToFailure) {
+    return {
+      action: 'hold',
+      suggestedWeight: topWeight,
+      weightDelta: 0,
+      headline: `RPE ${formatNum(avgRpe)} — держим ${formatNum(topWeight)} ${unit}, закрепляем технику и паузы`,
+      previousSummary,
+    }
+  }
+
+  if ((allMetOrExceeded && (exceededAny || targetRepsMax === undefined)) || clearlyTooLight) {
+    const nextW = roundToStep(topWeight + step)
+    const delta = nextW - topWeight
+    if (delta > 0) {
+      const reason = clearlyTooLight
+        ? `было легко (RPE ${formatNum(avgRpe!)})`
+        : exceededAny
+          ? `перевыполнено (${prevRepsStr})`
+          : `план выполнен (${prevRepsStr})`
+      return {
+        action: 'increase_weight',
+        suggestedWeight: nextW,
+        weightDelta: delta,
+        headline: `Прогрессия +${formatNum(delta)} ${unit} → ${formatNum(nextW)} ${unit} (${reason})`,
+        previousSummary,
+      }
+    }
+  }
+
+  const missedCount = previousSets.filter((s, idx) => s.reps < (targetRepsPerSet[idx] ?? baseTarget)).length
+  if (missedCount === 0) {
+    return {
+      action: 'increase_reps',
+      suggestedWeight: topWeight,
+      weightDelta: 0,
+      headline: `Держим ${formatNum(topWeight)} ${unit} → добери +1–2 повт. до верха (${upperGoal})`,
+      previousSummary,
+    }
+  }
+
+  return {
+    action: 'hold',
+    suggestedWeight: topWeight,
+    weightDelta: 0,
+    headline: `Закрепляем ${formatNum(topWeight)} ${unit} (было ${prevRepsStr}) до уверенного выполнения всех подходов`,
+    previousSummary,
+  }
+}
+
+// ─── Smart Superset & Triset Rest Trigger ─────────────────────────────────
+
+export interface RestDecision {
+  shouldStartRest: boolean
+  restSeconds: number
+  label: string
+}
+
+/**
+ * Triggers rest timer ONLY after the LAST uncompleted exercise in a superset / triset completes that round.
+ * Solo exercises trigger rest immediately after each working set.
+ */
+export function computeRestAfterSetComplete(
+  exercises: ActiveExerciseItem[],
+  completedExIndex: number,
+  completedSetIndex: number,
+): RestDecision {
+  const ex = exercises[completedExIndex]
+  if (!ex) return { shouldStartRest: false, restSeconds: 0, label: '' }
+
+  const group = ex.supersetGroup
+  if (!group) {
+    return {
+      shouldStartRest: true,
+      restSeconds: ex.restSeconds,
+      label: `Отдых · ${EXERCISES_BY_ID[ex.exerciseId]?.nameRu ?? 'упражнение'}`,
+    }
+  }
+
+  const peers = exercises.filter((e) => e.supersetGroup === group)
+  if (peers.length < 2) {
+    return {
+      shouldStartRest: true,
+      restSeconds: ex.restSeconds,
+      label: 'Отдых',
+    }
+  }
+
+  // Check if all exercises in the superset/triset that HAVE this setIndex have completed it
+  const peersWithThisRound = peers.filter((p) => completedSetIndex < p.sets.length)
+  const allRoundCompleted = peersWithThisRound.every((p) => p.sets[completedSetIndex]?.completed)
+
+  if (!allRoundCompleted) {
+    return {
+      shouldStartRest: false,
+      restSeconds: 0,
+      label: '',
+    }
+  }
+
+  const maxRest = Math.max(...peers.map((p) => p.restSeconds))
+  const groupKind = peers.length >= 3 ? 'трисета' : 'суперсета'
+  return {
+    shouldStartRest: true,
+    restSeconds: maxRest,
+    label: `Отдых после ${groupKind} ${ex.supersetTag ?? ''}`.trim(),
+  }
+}
+
+// ─── Smart Fast Exercise Replacements & Muscle Shift ──────────────────────
+
+export interface ReplacementCandidate {
+  exercise: Exercise
+  score: number
+  isPreferred: boolean
+  shiftNote: string
+}
+
+export function describeReplacementShift(original: Exercise, replacement: Exercise): string {
+  const origRegions = Object.entries(original.regionWeights)
+    .filter(([, w]) => (w ?? 0) >= 0.4)
+    .map(([r]) => r as AnatomicalRegion)
+  const repRegions = Object.entries(replacement.regionWeights)
+    .filter(([, w]) => (w ?? 0) >= 0.4)
+    .map(([r]) => r as AnatomicalRegion)
+
+  const added = repRegions.filter((r) => !origRegions.includes(r))
+  const regionLabel = (r: AnatomicalRegion) =>
+    ANATOMICAL_REGIONS.find((m) => m.region === r)?.labelRu.toLowerCase() ?? r
+
+  if (added.length === 0 && original.movementPattern === replacement.movementPattern) {
+    return 'Точный аналог по целевым мышцам'
+  }
+  if (added.length > 0) {
+    return `Акцент чуть шире: +${regionLabel(added[0])}`
+  }
+  return `Близкая замена (${MUSCLE_LABELS_RU[replacement.muscleGroup]})`
+}
+
+export function rankReplacementCandidates(
+  current: Exercise,
+  preferredMap: Record<string, string>,
+): ReplacementCandidate[] {
+  const prefId = preferredMap[current.id]
+  return EXERCISES_CATALOG.filter((cand) => cand.id !== current.id)
+    .map((cand) => {
+      let score = 0
+      const isPreferred = cand.id === prefId
+      if (isPreferred) score += 100
+      if (cand.muscleGroup === current.muscleGroup) score += 45
+      if (cand.movementPattern === current.movementPattern) score += 25
+
+      // Region overlap similarity
+      for (const [reg, w1] of Object.entries(current.regionWeights)) {
+        const w2 = cand.regionWeights[reg as AnatomicalRegion] ?? 0
+        if (w1 && w2) score += Math.min(w1, w2) * 30
+      }
+
+      return {
+        exercise: cand,
+        score,
+        isPreferred,
+        shiftNote: describeReplacementShift(current, cand),
+      }
+    })
+    .filter((c) => c.score >= 35)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10)
+}
+
+// ─── 17-Region Anatomical Recovery Atlas ──────────────────────────────────
+
+export function computeDetailedAnatomy(params: {
+  workouts: Workout[]
+  loggedSets: LoggedSet[]
+  bikeSessions: BikeSession[]
+  nowMs?: number
+}): Record<AnatomicalRegion, AnatomicalRegionStatus> {
+  const { workouts, loggedSets, bikeSessions, nowMs = Date.now() } = params
+  const sevenDaysMs = 7 * 24 * 3600 * 1000
+  const workoutById = Object.fromEntries(workouts.map((w) => [w.id, w]))
+
+  const latestLoadMs: Partial<Record<AnatomicalRegion, number>> = {}
+  const weightedLastLoad: Partial<Record<AnatomicalRegion, number>> = {}
+  const weeklySets: Partial<Record<AnatomicalRegion, number>> = {}
+
+  for (const s of loggedSets) {
+    if (s.isWarmup) continue
+    const ex = EXERCISES_BY_ID[s.exerciseId]
+    if (!ex) continue
+    const ts = Date.parse(s.completedAt || workoutById[s.workoutId]?.finishedAt || '')
+    if (Number.isNaN(ts)) continue
+    const ageMs = nowMs - ts
+    if (ageMs < 0) continue
+
+    for (const [regKey, weightVal] of Object.entries(ex.regionWeights)) {
+      const reg = regKey as AnatomicalRegion
+      const w = weightVal ?? 0
+      if (w <= 0) continue
+
+      if (ageMs <= sevenDaysMs) {
+        weeklySets[reg] = (weeklySets[reg] ?? 0) + w
+      }
+      if (w >= 0.45) {
+        const prev = latestLoadMs[reg]
+        if (prev === undefined || ts > prev) {
+          latestLoadMs[reg] = ts
+          weightedLastLoad[reg] = w
+        }
+      }
+    }
+  }
+
+  // Factor in Concept2 BikeErg leg load (mild for Z2, moderate for tempo/intervals)
+  for (const ride of bikeSessions) {
+    const ts = Date.parse(ride.createdAt || `${ride.date}T12:00:00Z`)
+    if (Number.isNaN(ts)) continue
+    const ageMs = nowMs - ts
+    if (ageMs < 0 || ageMs > sevenDaysMs) continue
+
+    const intensityFactor = ride.kind === 'intervals' || ride.kind === 'tempo' ? 0.65 : 0.35
+    const eqSets = Math.round(((ride.durationMin / 25) * intensityFactor) * 10) / 10
+    weeklySets.quads = (weeklySets.quads ?? 0) + eqSets
+    weeklySets.calves = (weeklySets.calves ?? 0) + eqSets * 0.6
+
+    // Only hard BikeErg sessions mark quads as recovering; pure Z2 keeps legs fresh!
+    if (ride.kind === 'intervals' || ride.kind === 'tempo') {
+      const prev = latestLoadMs.quads
+      if (prev === undefined || ts > prev) {
+        latestLoadMs.quads = ts
+        weightedLastLoad.quads = 0.6
+      }
+    }
+  }
+
+  const result = {} as Record<AnatomicalRegion, AnatomicalRegionStatus>
+  for (const meta of ANATOMICAL_REGIONS) {
+    const lastTs = latestLoadMs[meta.region]
+    const hours = lastTs !== undefined ? Math.max(0, Math.round((nowMs - lastTs) / 3600000)) : null
+    const lastWeight = weightedLastLoad[meta.region] ?? 1.0
+    const recoveryWindowHours = lastWeight >= 0.85 ? 48 : 30
+
+    let status: RecoveryStatus = 'fresh'
+    if (hours !== null) {
+      if (hours < recoveryWindowHours * 0.45) status = 'fatigued'
+      else if (hours < recoveryWindowHours) status = 'recovering'
+    }
+
+    result[meta.region] = {
+      region: meta.region,
+      labelRu: meta.labelRu,
+      parentGroup: meta.parentGroup,
+      isFront: meta.isFront,
+      status,
+      hoursSinceLast: hours,
+      weeklySets: Math.round((weeklySets[meta.region] ?? 0) * 10) / 10,
+      hintRu: meta.hintRu,
+    }
+  }
+  return result
+}
