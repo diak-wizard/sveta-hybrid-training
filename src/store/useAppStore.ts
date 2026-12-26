@@ -55,7 +55,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   defaultGymMode: 'omni_x1_pro',
   theme: 'dark',
   soundEnabled: true,
-  weeklyBikeGoalMin: 105, // 45 + 30 + 30 мин Z2/жиросжигание
+  weeklyBikeGoalMin: 75, // 2 заезда Concept2 в неделю (30–50 мин)
   preferredReplacements: {},
 }
 
@@ -924,6 +924,24 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'sveta-hybrid-training-v1',
+      version: 2,
+      migrate: (persistedState: unknown, version: number) => {
+        const state = (persistedState ?? {}) as Record<string, unknown>
+        if (version < 2) {
+          const monday = weekStartMonday(todayIso())
+          return {
+            ...state,
+            programStartMonday: monday,
+            scheduledSessions: generateScheduleWeeks(monday, 12),
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...((state.settings as Record<string, unknown>) ?? {}),
+              weeklyBikeGoalMin: 75,
+            },
+          }
+        }
+        return state
+      },
       partialize: (state) => ({
         settings: state.settings,
         programStartMonday: state.programStartMonday,

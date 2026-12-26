@@ -138,13 +138,11 @@ export function resolveBikeTemplateForSession(session: ScheduledSession): BikeWo
   }
   const rot = bikeRotationForWeek(session.weekNo)
   const tplId =
-    session.dayKey === 'tue-bike-z2'
-      ? rot.tueTemplateId
-      : session.dayKey === 'thu-bike-recovery'
-        ? rot.thuTemplateId
-        : session.dayKey === 'fri-bike-base'
-          ? rot.friTemplateId
-          : day.bikeTemplateId
+    session.dayKey === 'wed-bike-1'
+      ? rot.wedTemplateId
+      : session.dayKey === 'sat-bike-2'
+        ? rot.satTemplateId
+        : day.bikeTemplateId
   return tplId ? BIKE_TEMPLATES_BY_ID[tplId] : undefined
 }
 
@@ -166,9 +164,8 @@ export function generateSingleScheduleWeek(startMondayIso: string, weekNo: numbe
     let bikeCycleLabel: string | undefined
     if (dayTpl.sessionType === 'bike') {
       bikeCycleLabel = rot.label
-      if (dayTpl.dayKey === 'tue-bike-z2') bikeTemplateIdOverride = rot.tueTemplateId
-      else if (dayTpl.dayKey === 'thu-bike-recovery') bikeTemplateIdOverride = rot.thuTemplateId
-      else if (dayTpl.dayKey === 'fri-bike-base') bikeTemplateIdOverride = rot.friTemplateId
+      if (dayTpl.dayKey === 'wed-bike-1') bikeTemplateIdOverride = rot.wedTemplateId
+      else if (dayTpl.dayKey === 'sat-bike-2') bikeTemplateIdOverride = rot.satTemplateId
     }
     return {
       id: `sched-w${weekNo}-${dayTpl.dayKey}`,

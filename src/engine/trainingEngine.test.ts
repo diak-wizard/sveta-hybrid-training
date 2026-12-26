@@ -34,9 +34,18 @@ describe('Sveta Hybrid Training program integrity', () => {
         expect(day.bikeTemplateId && BIKE_TEMPLATES_BY_ID[day.bikeTemplateId]).toBeDefined()
       }
     }
-    // 6 training days (Tue-Sun) + Mon Rest
+    const strengthDays = SVETA_WEEK_TEMPLATE.filter((d) => d.sessionType === 'strength')
+    const bikeDays = SVETA_WEEK_TEMPLATE.filter((d) => d.sessionType === 'bike')
+    expect(strengthDays.map((d) => d.title)).toEqual([
+      '1. Спина + Грудь',
+      '2. Ягодицы + Квадры',
+      '3. Дельты + Руки',
+      '4. Ягодицы + Заднее бедро',
+    ])
+    expect(bikeDays.length).toBe(2)
+    // 6 training days (Mon-Sat) + Sun Rest
     expect(trainingDays.size).toBe(6)
-    expect(trainingDays.has(1)).toBe(false)
+    expect(trainingDays.has(7)).toBe(false)
   })
 })
 
@@ -207,13 +216,16 @@ describe('Endless Weekly Cycle & Rotating Concept2 Fat-Burn Mesocycle', () => {
     } = await import('./trainingEngine')
 
     const initial = generateScheduleWeeks('2026-12-21', 4)
-    const fri1 = initial.find((s) => s.weekNo === 1 && s.dayKey === 'fri-bike-base')!
-    const fri2 = initial.find((s) => s.weekNo === 2 && s.dayKey === 'fri-bike-base')!
-    const fri3 = initial.find((s) => s.weekNo === 3 && s.dayKey === 'fri-bike-base')!
-    const fri4 = initial.find((s) => s.weekNo === 4 && s.dayKey === 'fri-bike-base')!
-
-    const ids = [fri1, fri2, fri3, fri4].map((s) => resolveBikeTemplateForSession(s)?.id)
-    expect(new Set(ids).size).toBe(4) // 4 distinct fat-burn / aerobic variations across weeks 1..4
+    const satIds = [1, 2, 3, 4].map((w) => {
+      const s = initial.find((item) => item.weekNo === w && item.dayKey === 'sat-bike-2')!
+      return resolveBikeTemplateForSession(s)?.id
+    })
+    const wedIds = [1, 2, 3, 4].map((w) => {
+      const s = initial.find((item) => item.weekNo === w && item.dayKey === 'wed-bike-1')!
+      return resolveBikeTemplateForSession(s)?.id
+    })
+    expect(new Set(satIds).size).toBe(4) // 4 distinct weekend fat-burn / aerobic variations
+    expect(new Set(wedIds).size).toBe(4) // 4 distinct mid-week leg-flush / fat-burn variations
 
     // Simulate 10 weeks later: endless horizon auto-extends seamlessly without losing week 1
     const extended = ensureEndlessScheduleHorizon(initial, '2026-12-21', '2027-03-05', 8)

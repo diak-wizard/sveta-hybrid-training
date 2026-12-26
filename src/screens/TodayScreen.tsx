@@ -211,7 +211,7 @@ export function TodayScreen({
             <div className="row-gap" style={{ gap: 8 }}>
               <span className="section-title">Неделя · 6 дней</span>
               <span className="badge badge-coral">
-                <Flame size={12} /> {weekStrengthDone}/5 сил.
+                <Flame size={12} /> {weekStrengthDone}/4 сил.
               </span>
             </div>
             <div className="body-sm" style={{ marginTop: 3 }}>
@@ -274,7 +274,7 @@ export function TodayScreen({
             <div key={session.id} className="card">
               <div className="row-between">
                 <div>
-                  <span className="eyebrow eyebrow-mint">Понедельник · Отдых</span>
+                  <span className="eyebrow eyebrow-mint">Выходной · Отдых</span>
                   <h2 className="section-title" style={{ marginTop: 2 }}>
                     {day.title}
                   </h2>
