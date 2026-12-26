@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
+  ArrowLeftRight,
   Bike,
   Check,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   EXERCISES_BY_ID,
   PROGRAM_DAYS_BY_KEY,
 } from '../data/svetaProgram'
+import { RescheduleSheet } from '../components/RescheduleSheet'
 import { SessionPreviewSheet } from '../components/SessionPreviewSheet'
 import {
   addDaysIso,
@@ -57,6 +59,7 @@ export function TodayScreen({
 
   const [todayMode, setTodayMode] = useState<WorkoutMode>(settings.defaultGymMode)
   const [previewSession, setPreviewSession] = useState<ScheduledSession | null>(null)
+  const [rescheduleTarget, setRescheduleTarget] = useState<ScheduledSession | null>(null)
 
   const hrZones = useMemo(
     () => calculateHrZones(settings.age, settings.maxHrOverride),
@@ -83,7 +86,12 @@ export function TodayScreen({
           const d = PROGRAM_DAYS_BY_KEY[s.dayKey]
           return s.date > today && d && d.sessionType !== 'rest'
         })
-        .sort((a, b) => a.date.localeCompare(b.date) || (PROGRAM_DAYS_BY_KEY[a.dayKey]?.slot ?? 1) - (PROGRAM_DAYS_BY_KEY[b.dayKey]?.slot ?? 1))
+        .sort(
+          (a, b) =>
+            a.date.localeCompare(b.date) ||
+            (PROGRAM_DAYS_BY_KEY[a.dayKey]?.slot ?? 1) -
+              (PROGRAM_DAYS_BY_KEY[b.dayKey]?.slot ?? 1),
+        )
         .slice(0, 3),
     [scheduled, today],
   )
@@ -111,7 +119,8 @@ export function TodayScreen({
       const date = addDaysIso(monday, idx)
       const daySessions = scheduled.filter((s) => s.date === date)
       const primarySession =
-        daySessions.find((s) => PROGRAM_DAYS_BY_KEY[s.dayKey]?.slot === 1) ?? daySessions[0]
+        daySessions.find((s) => PROGRAM_DAYS_BY_KEY[s.dayKey]?.sessionType !== 'rest') ??
+        daySessions[0]
       const hasDoneStrength =
         workouts.some((w) => w.startedAt.slice(0, 10) === date) ||
         daySessions.some(
@@ -246,11 +255,10 @@ export function TodayScreen({
               >
                 {item.hasDone ? (
                   <Check size={14} strokeWidth={3} />
-                ) : item.primarySession &&
+                ) : !item.primarySession ||
                   PROGRAM_DAYS_BY_KEY[item.primarySession.dayKey]?.sessionType === 'rest' ? (
                   '–'
-                ) : item.primarySession &&
-                  PROGRAM_DAYS_BY_KEY[item.primarySession.dayKey]?.sessionType === 'bike' ? (
+                ) : PROGRAM_DAYS_BY_KEY[item.primarySession.dayKey]?.sessionType === 'bike' ? (
                   <Bike size={13} />
                 ) : (
                   <Dumbbell size={13} />
@@ -260,9 +268,30 @@ export function TodayScreen({
           ))}
         </div>
         <div className="label-xs" style={{ textAlign: 'center' }}>
-          Нажми на любой день недели, чтобы открыть превью тренировки
+          Нажми на любой день недели, чтобы открыть превью или перенести
         </div>
       </div>
+
+      {/* Empty today fallback (e.g. if user combined today's workout onto another day) */}
+      {todaySessions.length === 0 && (
+        <div className="card">
+          <div className="row-between">
+            <div>
+              <span className="eyebrow eyebrow-mint">Сегодня свободно</span>
+              <h2 className="section-title" style={{ marginTop: 2 }}>
+                День без тренировок (перенесено)
+              </h2>
+            </div>
+            <Moon size={20} style={{ color: 'var(--accent-mint-text)' }} />
+          </div>
+          <p className="body-sm">
+            Запланированная тренировка перенесена на другой день. Отдыхай, восстанавливайся или загляни в календарь.
+          </p>
+          <button className="btn btn-outline btn-sm" onClick={onGoCalendar}>
+            Открыть календарь
+          </button>
+        </div>
+      )}
 
       {/* Today's Planned Session(s) */}
       {todaySessions.map((session) => {
@@ -290,8 +319,11 @@ export function TodayScreen({
                 >
                   <Bike size={15} /> Лёгкий вело-разгон
                 </button>
-                <button className="btn btn-outline btn-sm" onClick={onGoCalendar}>
-                  Весь план
+                <button
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setRescheduleTarget(session)}
+                >
+                  <ArrowLeftRight size={14} /> Поменять
                 </button>
               </div>
             </div>
@@ -328,7 +360,7 @@ export function TodayScreen({
                   <div style={{ flex: 1 }}>
                     <span className="eyebrow eyebrow-sky">
                       {rotLabel}
-                      {day.slot === 2 ? ' · 2-я сессия' : ''}
+                      {session.status === 'skipped' ? ' · ПРОПУЩЕНО' : ''}
                     </span>
                     <div style={{ fontWeight: 800, fontSize: 16 }}>{bikeTitle}</div>
                   </div>
@@ -348,13 +380,25 @@ export function TodayScreen({
                 </div>
               )}
 
-              <button
-                className="btn btn-sky btn-full"
-                onClick={() => onOpenBike(bikeTpl?.id ?? day.bikeTemplateId, session.id)}
-              >
-                <Bike size={16} />
-                {session.status === 'done' ? 'Заезд записан · открыть' : 'Начать / Записать заезд'}
-              </button>
+              <div className="row-gap">
+                <button
+                  className="btn btn-sky"
+                  style={{ flex: 1 }}
+                  onClick={() => onOpenBike(bikeTpl?.id ?? day.bikeTemplateId, session.id)}
+                >
+                  <Bike size={16} />
+                  {session.status === 'done' ? 'Заезд записан · открыть' : 'Начать / Записать'}
+                </button>
+                {session.status !== 'done' && (
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => setRescheduleTarget(session)}
+                    title="Перенести на другой день"
+                  >
+                    <ArrowLeftRight size={16} /> Перенести
+                  </button>
+                )}
+              </div>
             </div>
           )
         }
@@ -385,7 +429,9 @@ export function TodayScreen({
                   <Dumbbell size={20} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <span className="eyebrow">Силовая по плану</span>
+                  <span className="eyebrow">
+                    Силовая по плану{session.status === 'skipped' ? ' · ПРОПУЩЕНО' : ''}
+                  </span>
                   <div style={{ fontWeight: 800, fontSize: 17 }}>{day.title}</div>
                 </div>
               </div>
@@ -450,16 +496,28 @@ export function TodayScreen({
               </div>
             </button>
 
-            <button
-              className={`btn ${todayMode === 'omni_x1_pro' ? 'btn-primary' : 'btn-sky'} btn-full`}
-              onClick={() => {
-                startScheduledStrength(session, todayMode)
-                onOpenActiveWorkout()
-              }}
-            >
-              <Play size={16} />
-              Начать ({modeBadge(todayMode)})
-            </button>
+            <div className="row-gap">
+              <button
+                className={`btn ${todayMode === 'omni_x1_pro' ? 'btn-primary' : 'btn-sky'}`}
+                style={{ flex: 1 }}
+                onClick={() => {
+                  startScheduledStrength(session, todayMode)
+                  onOpenActiveWorkout()
+                }}
+              >
+                <Play size={16} />
+                Начать ({modeBadge(todayMode)})
+              </button>
+              {session.status !== 'done' && (
+                <button
+                  className="btn btn-outline"
+                  onClick={() => setRescheduleTarget(session)}
+                  title="Перенести на другой день"
+                >
+                  <ArrowLeftRight size={16} />
+                </button>
+              )}
+            </div>
           </div>
         )
       })}
@@ -538,6 +596,14 @@ export function TodayScreen({
             setPreviewSession(null)
             onOpenBike(tplId, schedId)
           }}
+          onRequestSwap={(sess) => setRescheduleTarget(sess)}
+        />
+      )}
+
+      {rescheduleTarget && (
+        <RescheduleSheet
+          session={rescheduleTarget}
+          onClose={() => setRescheduleTarget(null)}
         />
       )}
     </div>

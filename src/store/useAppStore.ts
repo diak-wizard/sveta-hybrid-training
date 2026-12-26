@@ -16,9 +16,11 @@ import {
   generateScheduleWeeks,
   generateSingleScheduleWeek,
   getPreviousSessionSets,
+  rescheduleScheduledSessions,
   todayIso,
   weekStartMonday,
 } from '../engine/trainingEngine'
+import type { RescheduleStrategy } from '../engine/trainingEngine'
 import type {
   ActiveExerciseItem,
   ActiveWorkoutState,
@@ -75,6 +77,7 @@ export interface AppState {
 
   // Schedule (endless rolling weekly cycle)
   swapScheduledDates: (idA: string, idB: string) => void
+  rescheduleSession: (sessionId: string, targetDateIso: string, strategy?: RescheduleStrategy) => void
   markScheduledStatus: (id: string, status: 'planned' | 'done' | 'skipped') => void
   ensureEndlessHorizon: () => void
   appendMoreWeeks: (count?: number) => void
@@ -245,6 +248,25 @@ export const useAppStore = create<AppState>()(
               return s
             }),
           }
+        }),
+
+      rescheduleSession: (sessionId, targetDateIso, strategy = 'swap') =>
+        set((state) => {
+          // Ensure targetDateIso is inside the generated schedule horizon before swapping
+          const hydrated = ensureEndlessScheduleHorizon(
+            state.scheduledSessions,
+            state.programStartMonday,
+            targetDateIso,
+            2,
+          )
+          const updated = rescheduleScheduledSessions(
+            hydrated,
+            state.programStartMonday,
+            sessionId,
+            targetDateIso,
+            strategy,
+          )
+          return { scheduledSessions: updated }
         }),
 
       markScheduledStatus: (id, status) =>

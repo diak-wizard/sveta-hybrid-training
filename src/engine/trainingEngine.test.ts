@@ -235,4 +235,21 @@ describe('Endless Weekly Cycle & Rotating Concept2 Fat-Burn Mesocycle', () => {
     expect(bikeRotationForWeek(5).code).toBe('A')
     expect(bikeRotationForWeek(18).code).toBe('B')
   })
+
+  it('swaps Saturday cardio with Sunday rest cleanly and supports combining two sessions on one day', async () => {
+    const { generateScheduleWeeks, rescheduleScheduledSessions } = await import('./trainingEngine')
+    const base = generateScheduleWeeks('2026-12-21', 2)
+    const satBike = base.find((s) => s.date === '2026-12-26')!
+    expect(satBike.dayKey).toBe('sat-bike-2')
+
+    // Move Saturday cardio -> Sunday (which is Rest): Saturday becomes Rest, Sunday becomes Bike!
+    const swapped = rescheduleScheduledSessions(base, '2026-12-21', satBike.id, '2026-12-27', 'swap')
+    expect(swapped.find((s) => s.date === '2026-12-26')?.dayKey).toBe('sun-rest')
+    expect(swapped.find((s) => s.date === '2026-12-27')?.dayKey).toBe('sat-bike-2')
+
+    // Combine Saturday cardio onto Friday (which has Workout 4): both coexist on Friday!
+    const combined = rescheduleScheduledSessions(base, '2026-12-21', satBike.id, '2026-12-25', 'combine')
+    const fridaySessions = combined.filter((s) => s.date === '2026-12-25')
+    expect(fridaySessions.length).toBe(2)
+  })
 })

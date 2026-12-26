@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { PROGRAM_DAYS_BY_KEY } from '../data/svetaProgram'
+import { RescheduleSheet } from '../components/RescheduleSheet'
 import { SessionPreviewSheet } from '../components/SessionPreviewSheet'
 import {
   bikeRotationForWeek,
@@ -49,8 +50,8 @@ export function CalendarScreen({
   }, [scheduled, today])
 
   const [selectedWeek, setSelectedWeek] = useState(currentWeekNo)
-  const [swapPending, setSwapPending] = useState<ScheduledSession | null>(null)
   const [previewSession, setPreviewSession] = useState<ScheduledSession | null>(null)
+  const [rescheduleTarget, setRescheduleTarget] = useState<ScheduledSession | null>(null)
 
   const totalWeeks = useMemo(
     () => Math.max(1, ...scheduled.map((s) => s.weekNo)),
@@ -72,13 +73,22 @@ export function CalendarScreen({
 
   const weekRotation = bikeRotationForWeek(selectedWeek)
 
+  // Quick 1-tap Saturday <-> Sunday weekend swap for the selected week!
+  const satSession = weekSessions.find((s) => isoDayOfWeek(s.date) === 6)
+  const sunSession = weekSessions.find((s) => isoDayOfWeek(s.date) === 7)
+  const canSwapWeekend = Boolean(
+    satSession &&
+      sunSession &&
+      satSession.status !== 'done' &&
+      sunSession.status !== 'done',
+  )
+
   const goToWeek = (nextWeek: number) => {
     const target = Math.max(1, nextWeek)
     if (target >= totalWeeks - 1) {
       appendMoreWeeks(4)
     }
     setSelectedWeek(target)
-    setSwapPending(null)
   }
 
   const nextPreviewSession = useMemo(() => {
@@ -97,7 +107,7 @@ export function CalendarScreen({
     <div className="page-scroll">
       <div className="page-header">
         <div>
-          <span className="eyebrow">Бесконечный цикл · 6 дней + ротация Concept2</span>
+          <span className="eyebrow">Бесконечный цикл · 4 силовые + 2 Concept2</span>
           <h1 className="page-title">План и календарь</h1>
         </div>
         <button
@@ -118,7 +128,7 @@ export function CalendarScreen({
         </button>
       </div>
 
-      {/* Endless Week Pager + Cardio Rotation Phase */}
+      {/* Endless Week Pager + Cardio Rotation Phase + 1-tap Weekend Swap */}
       <div className="card" style={{ padding: 12, gap: 10 }}>
         <div className="row-between">
           <button
@@ -157,7 +167,7 @@ export function CalendarScreen({
           </button>
         </div>
 
-        {/* Quick week pills (auto-extends infinitely when tapping the last pill) */}
+        {/* Quick week pills */}
         <div className="h-scroll">
           {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => {
             const rot = bikeRotationForWeek(w)
@@ -179,34 +189,25 @@ export function CalendarScreen({
             + 4 нед.
           </button>
         </div>
+
+        {/* 1-tap Weekend Swap (Sat <-> Sun) */}
+        {canSwapWeekend && satSession && sunSession && (
+          <button
+            className="btn btn-tonal btn-sm btn-full"
+            onClick={() => swapScheduledDates(satSession.id, sunSession.id)}
+          >
+            <ArrowLeftRight size={14} /> Поменять выходные: Сб ⇄ Вс (
+            {PROGRAM_DAYS_BY_KEY[satSession.dayKey]?.sessionType === 'rest'
+              ? 'перенести отдых на Вс'
+              : 'перенести тренировку на Вс'}
+            )
+          </button>
+        )}
       </div>
 
-      {/* Swap active banner */}
-      {swapPending ? (
-        <div
-          className="card-subtle"
-          style={{
-            background: 'var(--accent-coral-soft)',
-            borderColor: 'var(--accent-coral)',
-          }}
-        >
-          <div className="row-between">
-            <span className="body-sm" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-              Выбери день для обмена с {formatRuDate(swapPending.date)}
-            </span>
-            <button
-              className="btn btn-tonal btn-sm"
-              onClick={() => setSwapPending(null)}
-            >
-              Отмена
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="label-xs">
-          Базовые силовые повторяются стабильно · кардио Concept2 меняется по фазам A→B→C→D · нажми на день для превью
-        </div>
-      )}
+      <div className="label-xs">
+        Нажми на день для превью · кнопка ⇄ открывает гибкий перенос на любую дату
+      </div>
 
       {/* Days list */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -214,7 +215,6 @@ export function CalendarScreen({
           const day = PROGRAM_DAYS_BY_KEY[session.dayKey]
           if (!day) return null
           const isToday = session.date === today
-          const isSwapTarget = swapPending?.id === session.id
           const dow = DOW_SHORT_RU[isoDayOfWeek(session.date) - 1] ?? ''
           const bikeTpl = resolveBikeTemplateForSession(session)
           const title = resolveSessionTitle(session)
@@ -224,11 +224,13 @@ export function CalendarScreen({
             : 0
 
           const metaText =
-            day.sessionType === 'strength'
-              ? `${day.exercises?.length ?? 0} упр.${ssCount > 0 ? ` · ${ssCount} суперсет.` : ''} · превью`
-              : day.sessionType === 'bike' && bikeTpl
-                ? `~${bikeTpl.durationMin} мин · ${bikeTpl.zoneLabel} · превью`
-                : 'Отдых и восстановление'
+            session.status === 'skipped'
+              ? 'Пропущено · нажми ⇄ чтобы перенести или вернуть'
+              : day.sessionType === 'strength'
+                ? `${day.exercises?.length ?? 0} упр.${ssCount > 0 ? ` · ${ssCount} суперсет.` : ''} · превью`
+                : day.sessionType === 'bike' && bikeTpl
+                  ? `~${bikeTpl.durationMin} мин · ${bikeTpl.zoneLabel} · превью`
+                  : 'Отдых и восстановление'
 
           return (
             <div
@@ -236,23 +238,11 @@ export function CalendarScreen({
               className="card clickable"
               style={{
                 padding: 14,
-                borderColor: isSwapTarget
-                  ? 'var(--accent-coral)'
-                  : isToday
-                    ? 'var(--accent-coral)'
-                    : 'var(--border-subtle)',
+                opacity: session.status === 'skipped' ? 0.6 : 1,
+                borderColor: isToday ? 'var(--accent-coral)' : 'var(--border-subtle)',
                 background: isToday ? 'var(--accent-coral-soft)' : 'var(--bg-surface)',
               }}
-              onClick={() => {
-                if (swapPending) {
-                  if (swapPending.id !== session.id) {
-                    swapScheduledDates(swapPending.id, session.id)
-                    setSwapPending(null)
-                  }
-                } else {
-                  setPreviewSession(session)
-                }
-              }}
+              onClick={() => setPreviewSession(session)}
             >
               <div className="row-between">
                 <div className="row-gap" style={{ flex: 1, minWidth: 0 }}>
@@ -298,7 +288,6 @@ export function CalendarScreen({
                     >
                       {dow} · {formatRuDate(session.date)}
                       {isToday ? ' · СЕГОДНЯ' : ''}
-                      {day.slot === 2 ? ' · 2-я сессия' : ''}
                     </div>
                     <div
                       style={{
@@ -326,17 +315,10 @@ export function CalendarScreen({
                 >
                   {session.status !== 'done' && (
                     <button
-                      className={`btn-icon ${isSwapTarget ? 'active' : ''}`}
+                      className="btn-icon"
                       style={{ width: 34, height: 34 }}
-                      onClick={() => {
-                        if (!swapPending) setSwapPending(session)
-                        else if (swapPending.id === session.id) setSwapPending(null)
-                        else {
-                          swapScheduledDates(swapPending.id, session.id)
-                          setSwapPending(null)
-                        }
-                      }}
-                      title="Обменять день"
+                      onClick={() => setRescheduleTarget(session)}
+                      title="Перенести на другой день"
                     >
                       <ArrowLeftRight size={15} />
                     </button>
@@ -344,7 +326,7 @@ export function CalendarScreen({
 
                   {session.status === 'done' ? (
                     <CheckCircle2 size={21} style={{ color: 'var(--accent-mint-text)' }} />
-                  ) : day.sessionType === 'strength' && !swapPending ? (
+                  ) : day.sessionType === 'strength' ? (
                     <button
                       className="btn btn-tonal btn-sm"
                       onClick={() => {
@@ -354,7 +336,7 @@ export function CalendarScreen({
                     >
                       <Play size={13} /> Старт
                     </button>
-                  ) : day.sessionType === 'bike' && !swapPending ? (
+                  ) : day.sessionType === 'bike' ? (
                     <button
                       className="btn btn-tonal btn-sm"
                       onClick={() => onOpenBike(bikeTpl?.id ?? day.bikeTemplateId, session.id)}
@@ -387,7 +369,14 @@ export function CalendarScreen({
             setPreviewSession(null)
             onOpenBike(tplId, schedId)
           }}
-          onRequestSwap={(sess) => setSwapPending(sess)}
+          onRequestSwap={(sess) => setRescheduleTarget(sess)}
+        />
+      )}
+
+      {rescheduleTarget && (
+        <RescheduleSheet
+          session={rescheduleTarget}
+          onClose={() => setRescheduleTarget(null)}
         />
       )}
     </div>

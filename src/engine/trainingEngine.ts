@@ -224,6 +224,98 @@ export function ensureEndlessScheduleHorizon(
   return next
 }
 
+export function weekNoForDate(startMondayIso: string, dateIso: string): number {
+  const start = parseIsoDate(startMondayIso).getTime()
+  const targetMonday = parseIsoDate(weekStartMonday(dateIso)).getTime()
+  const diffWeeks = Math.round((targetMonday - start) / (7 * 24 * 3600 * 1000))
+  return Math.max(1, diffWeeks + 1)
+}
+
+export type RescheduleStrategy = 'swap' | 'combine'
+
+/**
+ * Переносит выбранную тренировку на любую дату (например, Сб кардио → Вс выходной):
+ * - Если на целевой дате стоит «Отдых» → автоматически меняет их местами (сегодня становится отдыхом, завтра — тренировка).
+ * - При strategy === 'swap' → обменивает датами с тренировкой на целевой дате.
+ * - При strategy === 'combine' → переносит тренировку на целевую дату, позволяя совместить 2 сессии в один день.
+ */
+export function rescheduleScheduledSessions(
+  sessions: ScheduledSession[],
+  startMondayIso: string,
+  sessionId: string,
+  targetDateIso: string,
+  strategy: RescheduleStrategy = 'swap',
+): ScheduledSession[] {
+  const source = sessions.find((s) => s.id === sessionId)
+  if (!source || source.date === targetDateIso) return sessions
+
+  const targetWeekNo = weekNoForDate(startMondayIso, targetDateIso)
+  const targetSessions = sessions.filter(
+    (s) => s.date === targetDateIso && s.id !== source.id,
+  )
+  const targetRest = targetSessions.find(
+    (s) => PROGRAM_DAYS_BY_KEY[s.dayKey]?.sessionType === 'rest',
+  )
+
+  // Case 1: Target day is Rest -> swap cleanly so original day becomes Rest!
+  if (targetRest) {
+    return sessions.map((s) => {
+      if (s.id === source.id) {
+        return {
+          ...s,
+          date: targetDateIso,
+          weekNo: targetWeekNo,
+          status: s.status === 'skipped' ? 'planned' : s.status,
+        }
+      }
+      if (s.id === targetRest.id) {
+        return {
+          ...s,
+          date: source.date,
+          weekNo: source.weekNo,
+        }
+      }
+      return s
+    })
+  }
+
+  // Case 2: Swap with another session on target date
+  if (strategy === 'swap' && targetSessions.length > 0) {
+    const swapTarget =
+      targetSessions.find((s) => s.status !== 'done') ?? targetSessions[0]
+    return sessions.map((s) => {
+      if (s.id === source.id) {
+        return {
+          ...s,
+          date: targetDateIso,
+          weekNo: targetWeekNo,
+          status: s.status === 'skipped' ? 'planned' : s.status,
+        }
+      }
+      if (s.id === swapTarget.id) {
+        return {
+          ...s,
+          date: source.date,
+          weekNo: source.weekNo,
+        }
+      }
+      return s
+    })
+  }
+
+  // Case 3: Combine on target date (or target date had no sessions)
+  return sessions.map((s) =>
+    s.id === source.id
+      ? {
+          ...s,
+          date: targetDateIso,
+          weekNo: targetWeekNo,
+          status: s.status === 'skipped' ? 'planned' : s.status,
+        }
+      : s,
+  )
+}
+
 // ─── HR Zones & Concept2 BikeErg Engine (Age 49 default) ──────────────────
 
 export function estimateMaxHr(age: number, override?: number | null): number {

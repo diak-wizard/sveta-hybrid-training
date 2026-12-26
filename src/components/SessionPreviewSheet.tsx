@@ -16,6 +16,7 @@ import {
   EXERCISES_BY_ID,
   PROGRAM_DAYS_BY_KEY,
 } from '../data/svetaProgram'
+import { RescheduleSheet } from './RescheduleSheet'
 import {
   analyzeProgressiveOverload,
   bikeRotationForWeek,
@@ -98,6 +99,7 @@ export function SessionPreviewSheet({
   const loggedSets = useAppStore((s) => s.loggedSets)
 
   const [previewMode, setPreviewMode] = useState<WorkoutMode>(settings.defaultGymMode)
+  const [showReschedule, setShowReschedule] = useState(false)
 
   const day = PROGRAM_DAYS_BY_KEY[session.dayKey]
   const today = todayIso()
@@ -345,16 +347,20 @@ export function SessionPreviewSheet({
                   <Play size={16} />
                   {isDone ? `Повторить (${modeBadge(previewMode)})` : `Начать (${modeBadge(previewMode)})`}
                 </button>
-                {onRequestSwap && !isDone && (
+                {!isDone && (
                   <button
                     className="btn btn-outline"
                     onClick={() => {
-                      onClose()
-                      onRequestSwap(session)
+                      if (onRequestSwap) {
+                        onClose()
+                        onRequestSwap(session)
+                      } else {
+                        setShowReschedule(true)
+                      }
                     }}
                   >
                     <ArrowLeftRight size={16} />
-                    Обменять
+                    Перенести
                   </button>
                 )}
               </div>
@@ -421,15 +427,20 @@ export function SessionPreviewSheet({
                   <Bike size={16} />
                   {isDone ? 'Открыть Concept2' : 'Запустить / Записать'}
                 </button>
-                {onRequestSwap && !isDone && (
+                {!isDone && (
                   <button
                     className="btn btn-outline"
                     onClick={() => {
-                      onClose()
-                      onRequestSwap(session)
+                      if (onRequestSwap) {
+                        onClose()
+                        onRequestSwap(session)
+                      } else {
+                        setShowReschedule(true)
+                      }
                     }}
                   >
                     <ArrowLeftRight size={16} />
+                    Перенести
                   </button>
                 )}
               </div>
@@ -443,18 +454,20 @@ export function SessionPreviewSheet({
               <p className="body-sm">
                 Заслуженный выходной после 6 тренировочных дней (4 силовые + 2 Concept2 BikeErg). Мышцы и связки восстанавливаются именно сейчас: прогулка 8–10 тыс. шагов, сон 8 ч, мягкая растяжка бёдер и плеч.
               </p>
-              {onRequestSwap && (
-                <button
-                  className="btn btn-outline btn-sm"
-                  style={{ alignSelf: 'flex-start', marginTop: 4 }}
-                  onClick={() => {
+              <button
+                className="btn btn-outline btn-sm"
+                style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                onClick={() => {
+                  if (onRequestSwap) {
                     onClose()
                     onRequestSwap(session)
-                  }}
-                >
-                  <ArrowLeftRight size={14} /> Поменять день отдыха с другой датой
-                </button>
-              )}
+                  } else {
+                    setShowReschedule(true)
+                  }
+                }}
+              >
+                <ArrowLeftRight size={14} /> Поменять выходной с другим днём
+              </button>
             </div>
           )}
 
@@ -481,6 +494,16 @@ export function SessionPreviewSheet({
           )}
         </div>
       </div>
+
+      {showReschedule && (
+        <RescheduleSheet
+          session={session}
+          onClose={() => {
+            setShowReschedule(false)
+            onClose()
+          }}
+        />
+      )}
     </div>
   )
 }
