@@ -3,17 +3,23 @@ import {
   ArrowLeftRight,
   Bike,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Dumbbell,
+  Infinity as InfinityIcon,
   Moon,
   Play,
   RotateCcw,
 } from 'lucide-react'
-import { BIKE_TEMPLATES_BY_ID, PROGRAM_DAYS_BY_KEY } from '../data/svetaProgram'
+import { PROGRAM_DAYS_BY_KEY } from '../data/svetaProgram'
 import { SessionPreviewSheet } from '../components/SessionPreviewSheet'
 import {
+  bikeRotationForWeek,
   DOW_SHORT_RU,
   formatRuDate,
   isoDayOfWeek,
+  resolveBikeTemplateForSession,
+  resolveSessionTitle,
   todayIso,
 } from '../engine/trainingEngine'
 import { useAppStore } from '../store/useAppStore'
@@ -32,18 +38,24 @@ export function CalendarScreen({
   const settings = useAppStore((s) => s.settings)
   const swapScheduledDates = useAppStore((s) => s.swapScheduledDates)
   const startScheduledStrength = useAppStore((s) => s.startScheduledStrength)
+  const appendMoreWeeks = useAppStore((s) => s.appendMoreWeeks)
   const resetScheduleFromToday = useAppStore((s) => s.resetScheduleFromToday)
 
   const today = todayIso()
 
-  const initialWeek = useMemo(() => {
+  const currentWeekNo = useMemo(() => {
     const found = scheduled.find((s) => s.date === today)
     return found?.weekNo ?? 1
   }, [scheduled, today])
 
-  const [selectedWeek, setSelectedWeek] = useState(initialWeek)
+  const [selectedWeek, setSelectedWeek] = useState(currentWeekNo)
   const [swapPending, setSwapPending] = useState<ScheduledSession | null>(null)
   const [previewSession, setPreviewSession] = useState<ScheduledSession | null>(null)
+
+  const totalWeeks = useMemo(
+    () => Math.max(1, ...scheduled.map((s) => s.weekNo)),
+    [scheduled],
+  )
 
   const weekSessions = useMemo(
     () =>
@@ -58,10 +70,16 @@ export function CalendarScreen({
     [scheduled, selectedWeek],
   )
 
-  const totalWeeks = useMemo(
-    () => Math.max(1, ...scheduled.map((s) => s.weekNo)),
-    [scheduled],
-  )
+  const weekRotation = bikeRotationForWeek(selectedWeek)
+
+  const goToWeek = (nextWeek: number) => {
+    const target = Math.max(1, nextWeek)
+    if (target >= totalWeeks - 1) {
+      appendMoreWeeks(4)
+    }
+    setSelectedWeek(target)
+    setSwapPending(null)
+  }
 
   const nextPreviewSession = useMemo(() => {
     if (!previewSession) return null
@@ -79,13 +97,17 @@ export function CalendarScreen({
     <div className="page-scroll">
       <div className="page-header">
         <div>
-          <span className="eyebrow">6 дней в неделю · Omni & Зал + BikeErg</span>
+          <span className="eyebrow">Бесконечный цикл · 6 дней + ротация Concept2</span>
           <h1 className="page-title">План и календарь</h1>
         </div>
         <button
           className="btn-icon"
           onClick={() => {
-            if (window.confirm('Обновить расписание начиная с текущей недели? История тренировок сохранится.')) {
+            if (
+              window.confirm(
+                'Перестроить цикл начиная с текущей недели? Вся история тренировок сохранится.',
+              )
+            ) {
               resetScheduleFromToday()
               setSelectedWeek(1)
             }
@@ -96,20 +118,67 @@ export function CalendarScreen({
         </button>
       </div>
 
-      {/* Week selector */}
-      <div className="h-scroll">
-        {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => (
+      {/* Endless Week Pager + Cardio Rotation Phase */}
+      <div className="card" style={{ padding: 12, gap: 10 }}>
+        <div className="row-between">
           <button
-            key={w}
-            className={`chip-btn ${selectedWeek === w ? 'active' : ''}`}
-            onClick={() => {
-              setSelectedWeek(w)
-              setSwapPending(null)
-            }}
+            className="btn-icon"
+            disabled={selectedWeek <= 1}
+            onClick={() => goToWeek(selectedWeek - 1)}
+            aria-label="Предыдущая неделя"
           >
-            Нед {w}
+            <ChevronLeft size={18} />
           </button>
-        ))}
+
+          <div style={{ textAlign: 'center', flex: 1 }}>
+            <div className="row-gap" style={{ justifyContent: 'center', gap: 6 }}>
+              <span style={{ fontWeight: 800, fontSize: 16 }}>Неделя {selectedWeek}</span>
+              <span className="badge badge-neutral" title="Бесконечный цикл">
+                <InfinityIcon size={12} /> цикл
+              </span>
+              {selectedWeek === currentWeekNo && (
+                <span className="badge badge-coral">текущая</span>
+              )}
+            </div>
+            <div
+              className="label-xs"
+              style={{ color: 'var(--accent-sky-text)', fontWeight: 700, marginTop: 2 }}
+            >
+              {weekRotation.label}
+            </div>
+          </div>
+
+          <button
+            className="btn-icon"
+            onClick={() => goToWeek(selectedWeek + 1)}
+            aria-label="Следующая неделя"
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+
+        {/* Quick week pills (auto-extends infinitely when tapping the last pill) */}
+        <div className="h-scroll">
+          {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => {
+            const rot = bikeRotationForWeek(w)
+            return (
+              <button
+                key={w}
+                className={`chip-btn ${selectedWeek === w ? 'active' : ''}`}
+                onClick={() => goToWeek(w)}
+              >
+                Н{w} · {rot.code}
+              </button>
+            )
+          })}
+          <button
+            className="chip-btn"
+            style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}
+            onClick={() => appendMoreWeeks(4)}
+          >
+            + 4 нед.
+          </button>
+        </div>
       </div>
 
       {/* Swap active banner */}
@@ -135,7 +204,7 @@ export function CalendarScreen({
         </div>
       ) : (
         <div className="label-xs">
-          Нажми на любой день для полного превью упражнений · ⇄ чтобы поменять даты местами
+          Базовые силовые повторяются стабильно · кардио Concept2 меняется по фазам A→B→C→D · нажми на день для превью
         </div>
       )}
 
@@ -147,7 +216,8 @@ export function CalendarScreen({
           const isToday = session.date === today
           const isSwapTarget = swapPending?.id === session.id
           const dow = DOW_SHORT_RU[isoDayOfWeek(session.date) - 1] ?? ''
-          const bikeTpl = day.bikeTemplateId ? BIKE_TEMPLATES_BY_ID[day.bikeTemplateId] : undefined
+          const bikeTpl = resolveBikeTemplateForSession(session)
+          const title = resolveSessionTitle(session)
 
           const ssCount = day.exercises
             ? new Set(day.exercises.map((e) => e.supersetPair).filter(Boolean)).size
@@ -240,7 +310,7 @@ export function CalendarScreen({
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      {day.title}
+                      {title}
                     </div>
                     <div className="label-xs" style={{ marginTop: 1 }}>
                       {metaText}
@@ -248,7 +318,7 @@ export function CalendarScreen({
                   </div>
                 </div>
 
-                {/* Right controls (stopPropagation so they don't also open preview) */}
+                {/* Right controls */}
                 <div
                   className="row-gap"
                   style={{ gap: 6, flexShrink: 0 }}
@@ -287,7 +357,7 @@ export function CalendarScreen({
                   ) : day.sessionType === 'bike' && !swapPending ? (
                     <button
                       className="btn btn-tonal btn-sm"
-                      onClick={() => onOpenBike(day.bikeTemplateId, session.id)}
+                      onClick={() => onOpenBike(bikeTpl?.id ?? day.bikeTemplateId, session.id)}
                     >
                       Лог
                     </button>
@@ -305,7 +375,7 @@ export function CalendarScreen({
           nextSession={nextPreviewSession}
           onSelectSession={(s) => {
             setPreviewSession(s)
-            setSelectedWeek(s.weekNo)
+            goToWeek(s.weekNo)
           }}
           onClose={() => setPreviewSession(null)}
           onStartStrength={(sess, mode) => {

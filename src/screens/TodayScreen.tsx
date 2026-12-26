@@ -11,19 +11,21 @@ import {
   Sun,
 } from 'lucide-react'
 import {
-  BIKE_TEMPLATES_BY_ID,
   EXERCISES_BY_ID,
   PROGRAM_DAYS_BY_KEY,
 } from '../data/svetaProgram'
 import { SessionPreviewSheet } from '../components/SessionPreviewSheet'
 import {
   addDaysIso,
+  bikeRotationForWeek,
   calculateHrZones,
   DOW_SHORT_RU,
   formatRuDate,
   isoDayOfWeek,
   modeBadge,
   modeUnit,
+  resolveBikeTemplateForSession,
+  resolveSessionTitle,
   todayIso,
   weekStartMonday,
 } from '../engine/trainingEngine'
@@ -297,7 +299,9 @@ export function TodayScreen({
         }
 
         if (day.sessionType === 'bike') {
-          const bikeTpl = day.bikeTemplateId ? BIKE_TEMPLATES_BY_ID[day.bikeTemplateId] : undefined
+          const bikeTpl = resolveBikeTemplateForSession(session)
+          const bikeTitle = resolveSessionTitle(session)
+          const rotLabel = session.bikeCycleLabel ?? bikeRotationForWeek(session.weekNo).label
           return (
             <div key={session.id} className="card">
               <button
@@ -323,9 +327,10 @@ export function TodayScreen({
                   </div>
                   <div style={{ flex: 1 }}>
                     <span className="eyebrow eyebrow-sky">
-                      {day.slot === 2 ? 'Concept2 · 2-я сессия' : 'Concept2 BikeErg по плану'}
+                      {rotLabel}
+                      {day.slot === 2 ? ' · 2-я сессия' : ''}
                     </span>
-                    <div style={{ fontWeight: 800, fontSize: 16 }}>{day.title}</div>
+                    <div style={{ fontWeight: 800, fontSize: 16 }}>{bikeTitle}</div>
                   </div>
                 </div>
                 {session.status === 'done' ? (
@@ -345,7 +350,7 @@ export function TodayScreen({
 
               <button
                 className="btn btn-sky btn-full"
-                onClick={() => onOpenBike(day.bikeTemplateId, session.id)}
+                onClick={() => onOpenBike(bikeTpl?.id ?? day.bikeTemplateId, session.id)}
               >
                 <Bike size={16} />
                 {session.status === 'done' ? 'Заезд записан · открыть' : 'Начать / Записать заезд'}
@@ -505,7 +510,7 @@ export function TodayScreen({
                             textOverflow: 'ellipsis',
                           }}
                         >
-                          {d.title}
+                          {resolveSessionTitle(sess)}
                         </div>
                       </div>
                     </div>

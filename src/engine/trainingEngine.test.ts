@@ -196,3 +196,31 @@ describe('17-region Anatomical Recovery Atlas & Smart Replacements', () => {
     expect(candidates[0].isPreferred).toBe(true)
   })
 })
+
+describe('Endless Weekly Cycle & Rotating Concept2 Fat-Burn Mesocycle', () => {
+  it('rotates Concept2 BikeErg sessions across 4 phases (A->B->C->D->A) endlessly while keeping base strength stable', async () => {
+    const {
+      bikeRotationForWeek,
+      ensureEndlessScheduleHorizon,
+      generateScheduleWeeks,
+      resolveBikeTemplateForSession,
+    } = await import('./trainingEngine')
+
+    const initial = generateScheduleWeeks('2026-12-21', 4)
+    const fri1 = initial.find((s) => s.weekNo === 1 && s.dayKey === 'fri-bike-base')!
+    const fri2 = initial.find((s) => s.weekNo === 2 && s.dayKey === 'fri-bike-base')!
+    const fri3 = initial.find((s) => s.weekNo === 3 && s.dayKey === 'fri-bike-base')!
+    const fri4 = initial.find((s) => s.weekNo === 4 && s.dayKey === 'fri-bike-base')!
+
+    const ids = [fri1, fri2, fri3, fri4].map((s) => resolveBikeTemplateForSession(s)?.id)
+    expect(new Set(ids).size).toBe(4) // 4 distinct fat-burn / aerobic variations across weeks 1..4
+
+    // Simulate 10 weeks later: endless horizon auto-extends seamlessly without losing week 1
+    const extended = ensureEndlessScheduleHorizon(initial, '2026-12-21', '2027-03-05', 8)
+    const maxWeek = Math.max(...extended.map((s) => s.weekNo))
+    expect(maxWeek).toBeGreaterThanOrEqual(18)
+    // Week 5 loops back to Phase A cleanly
+    expect(bikeRotationForWeek(5).code).toBe('A')
+    expect(bikeRotationForWeek(18).code).toBe('B')
+  })
+})

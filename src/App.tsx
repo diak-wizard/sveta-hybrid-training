@@ -15,6 +15,7 @@ export function App() {
   const activeWorkout = useAppStore((s) => s.activeWorkout)
   const lastFinished = useAppStore((s) => s.lastFinishedSummary)
   const clearFinishedSummary = useAppStore((s) => s.clearFinishedSummary)
+  const ensureEndlessHorizon = useAppStore((s) => s.ensureEndlessHorizon)
 
   const [tab, setTab] = useState<TabId>('today')
   const [showActiveOverlay, setShowActiveOverlay] = useState(false)
@@ -22,6 +23,10 @@ export function App() {
     templateId?: string
     scheduledSessionId?: string
   }>({})
+
+  useEffect(() => {
+    ensureEndlessHorizon()
+  }, [ensureEndlessHorizon])
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)

@@ -13,12 +13,12 @@ import {
   X,
 } from 'lucide-react'
 import {
-  BIKE_TEMPLATES_BY_ID,
   EXERCISES_BY_ID,
   PROGRAM_DAYS_BY_KEY,
 } from '../data/svetaProgram'
 import {
   analyzeProgressiveOverload,
+  bikeRotationForWeek,
   calculateHrZones,
   DOW_SHORT_RU,
   formatRuDate,
@@ -27,6 +27,8 @@ import {
   isoDayOfWeek,
   modeBadge,
   MUSCLE_LABELS_RU,
+  resolveBikeTemplateForSession,
+  resolveSessionTitle,
   todayIso,
 } from '../engine/trainingEngine'
 import { useAppStore } from '../store/useAppStore'
@@ -119,7 +121,9 @@ export function SessionPreviewSheet({
 
   if (!day) return null
 
-  const bikeTpl = day.bikeTemplateId ? BIKE_TEMPLATES_BY_ID[day.bikeTemplateId] : undefined
+  const bikeTpl = resolveBikeTemplateForSession(session)
+  const sessionTitle = resolveSessionTitle(session)
+  const bikeCycleLabel = session.bikeCycleLabel ?? bikeRotationForWeek(session.weekNo).label
   const nextDay = nextSession ? PROGRAM_DAYS_BY_KEY[nextSession.dayKey] : undefined
 
   const renderSlot = (order: number, slot: PlannedExerciseSlot, insideSuperset: boolean) => {
@@ -252,11 +256,13 @@ export function SessionPreviewSheet({
                     </span>
                   )}
                 </div>
-                <h2 style={{ fontSize: 19, fontWeight: 800, marginTop: 2 }}>{day.title}</h2>
+                <h2 style={{ fontSize: 19, fontWeight: 800, marginTop: 2 }}>{sessionTitle}</h2>
                 <p className="body-sm" style={{ marginTop: 2 }}>
                   {day.sessionType === 'strength'
                     ? `${day.exercises?.length ?? 0} упр. · ${totalSets} подх. · ${day.subtitle}`
-                    : day.subtitle}
+                    : day.sessionType === 'bike' && bikeTpl
+                      ? `${bikeCycleLabel} · ${bikeTpl.subtitle}`
+                      : day.subtitle}
                 </p>
               </div>
             </div>
@@ -465,7 +471,9 @@ export function SessionPreviewSheet({
                     Следующая · {DOW_SHORT_RU[isoDayOfWeek(nextSession.date) - 1]} ·{' '}
                     {formatRuDate(nextSession.date)}
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: 14.5, marginTop: 2 }}>{nextDay.title}</div>
+                  <div style={{ fontWeight: 700, fontSize: 14.5, marginTop: 2 }}>
+                    {resolveSessionTitle(nextSession)}
+                  </div>
                 </div>
                 <ArrowRight size={18} style={{ color: 'var(--accent-coral-text)' }} />
               </div>

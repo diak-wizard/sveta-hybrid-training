@@ -77,6 +77,19 @@ export function BikeErgScreen({
   const [linkedScheduledId, setLinkedScheduledId] = useState<string | undefined>(
     initialScheduledSessionId,
   )
+  const [prevInitialTpl, setPrevInitialTpl] = useState(initialTemplateId)
+  const [prevInitialSched, setPrevInitialSched] = useState(initialScheduledSessionId)
+
+  if (initialTemplateId !== prevInitialTpl) {
+    setPrevInitialTpl(initialTemplateId)
+    if (initialTemplateId && BIKE_TEMPLATES_BY_ID[initialTemplateId]) {
+      setSelectedTplId(initialTemplateId)
+    }
+  }
+  if (initialScheduledSessionId !== prevInitialSched) {
+    setPrevInitialSched(initialScheduledSessionId)
+    setLinkedScheduledId(initialScheduledSessionId)
+  }
 
   // Live guided Concept2 BikeErg timer
   const [guidedRunning, setGuidedRunning] = useState(false)
@@ -84,9 +97,12 @@ export function BikeErgScreen({
   const [guidedElapsedSec, setGuidedElapsedSec] = useState(0)
   const lastPhaseIndexRef = useRef<number>(0)
 
+  const activeTpl: BikeWorkoutTemplate =
+    BIKE_TEMPLATES_BY_ID[selectedTplId] ?? BIKE_WORKOUT_LIBRARY[0]
+
   // Quick PM5 logger form
   const [showLogForm, setShowLogForm] = useState(false)
-  const [durationMin, setDurationMin] = useState('45')
+  const [durationMin, setDurationMin] = useState(String(activeTpl.durationMin))
   const [avgWatts, setAvgWatts] = useState('95')
   const [distanceKm, setDistanceKm] = useState('')
   const [avgHr, setAvgHr] = useState(String(Math.round((z2.minBpm + z2.maxBpm) / 2)))
@@ -94,33 +110,21 @@ export function BikeErgScreen({
   const [damper, setDamper] = useState('3.5')
   const [notes, setNotes] = useState('')
 
-  useEffect(() => {
-    if (initialTemplateId && BIKE_TEMPLATES_BY_ID[initialTemplateId]) {
-      setSelectedTplId(initialTemplateId)
-      setDurationMin(String(BIKE_TEMPLATES_BY_ID[initialTemplateId].durationMin))
-    }
-    if (initialScheduledSessionId) {
-      setLinkedScheduledId(initialScheduledSessionId)
-    }
-  }, [initialTemplateId, initialScheduledSessionId])
-
-  const activeTpl: BikeWorkoutTemplate =
-    BIKE_TEMPLATES_BY_ID[selectedTplId] ?? BIKE_WORKOUT_LIBRARY[0]
-
   const totalGuidedSec = activeTpl.durationMin * 60
 
   // Compute current phase in guided timer
-  const { currentPhaseIdx, phaseLeftSec } = useMemo(() => {
-    let acc = 0
-    for (let i = 0; i < activeTpl.phases.length; i++) {
-      const dur = activeTpl.phases[i].minutes * 60
-      if (guidedElapsedSec < acc + dur) {
-        return { currentPhaseIdx: i, phaseLeftSec: acc + dur - guidedElapsedSec }
-      }
-      acc += dur
+  let currentPhaseIdx = activeTpl.phases.length - 1
+  let phaseLeftSec = 0
+  let phaseAcc = 0
+  for (let i = 0; i < activeTpl.phases.length; i++) {
+    const dur = activeTpl.phases[i].minutes * 60
+    if (guidedElapsedSec < phaseAcc + dur) {
+      currentPhaseIdx = i
+      phaseLeftSec = phaseAcc + dur - guidedElapsedSec
+      break
     }
-    return { currentPhaseIdx: activeTpl.phases.length - 1, phaseLeftSec: 0 }
-  }, [activeTpl, guidedElapsedSec])
+    phaseAcc += dur
+  }
 
   useEffect(() => {
     if (!guidedRunning || guidedPaused) return

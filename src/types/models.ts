@@ -161,6 +161,10 @@ export interface ScheduledSession {
   status: ScheduledStatus
   completedWorkoutId?: string
   completedBikeId?: string
+  /** Optional per-week rotating Concept2 BikeErg template for fat-burn & cardio variety */
+  bikeTemplateIdOverride?: string
+  /** e.g. 'Фаза A · База Z2', 'Фаза B · Каденс', 'Фаза C · Темп', 'Фаза D · Длинная Z2' */
+  bikeCycleLabel?: string
 }
 
 export interface LoggedSet {

@@ -1,9 +1,18 @@
-import { EXERCISES_BY_ID, EXERCISES_CATALOG, SVETA_WEEK_TEMPLATE } from '../data/svetaProgram'
+import {
+  BIKE_ROTATION_CYCLE,
+  BIKE_TEMPLATES_BY_ID,
+  EXERCISES_BY_ID,
+  EXERCISES_CATALOG,
+  PROGRAM_DAYS_BY_KEY,
+  SVETA_WEEK_TEMPLATE,
+} from '../data/svetaProgram'
+import type { BikeWeekRotation } from '../data/svetaProgram'
 import type {
   ActiveExerciseItem,
   AnatomicalRegion,
   AnatomicalRegionStatus,
   BikeSession,
+  BikeWorkoutTemplate,
   Exercise,
   HrZone,
   LoggedSet,
@@ -116,22 +125,106 @@ export function formatRuDate(iso: string): string {
   return `${dt.getDate()} ${MONTHS_RU[dt.getMonth()]}`
 }
 
-export function generateScheduleWeeks(startMondayIso: string, weeksCount = 8): ScheduledSession[] {
+export function bikeRotationForWeek(weekNo: number): BikeWeekRotation {
+  const idx = ((Math.max(1, weekNo) - 1) % BIKE_ROTATION_CYCLE.length + BIKE_ROTATION_CYCLE.length) % BIKE_ROTATION_CYCLE.length
+  return BIKE_ROTATION_CYCLE[idx]
+}
+
+export function resolveBikeTemplateForSession(session: ScheduledSession): BikeWorkoutTemplate | undefined {
+  const day = PROGRAM_DAYS_BY_KEY[session.dayKey]
+  if (!day || day.sessionType !== 'bike') return undefined
+  if (session.bikeTemplateIdOverride && BIKE_TEMPLATES_BY_ID[session.bikeTemplateIdOverride]) {
+    return BIKE_TEMPLATES_BY_ID[session.bikeTemplateIdOverride]
+  }
+  const rot = bikeRotationForWeek(session.weekNo)
+  const tplId =
+    session.dayKey === 'tue-bike-z2'
+      ? rot.tueTemplateId
+      : session.dayKey === 'thu-bike-recovery'
+        ? rot.thuTemplateId
+        : session.dayKey === 'fri-bike-base'
+          ? rot.friTemplateId
+          : day.bikeTemplateId
+  return tplId ? BIKE_TEMPLATES_BY_ID[tplId] : undefined
+}
+
+export function resolveSessionTitle(session: ScheduledSession): string {
+  const day = PROGRAM_DAYS_BY_KEY[session.dayKey]
+  if (!day) return ''
+  if (day.sessionType === 'bike') {
+    return resolveBikeTemplateForSession(session)?.title ?? day.title
+  }
+  return day.title
+}
+
+export function generateSingleScheduleWeek(startMondayIso: string, weekNo: number): ScheduledSession[] {
+  const wMonday = addDaysIso(startMondayIso, (weekNo - 1) * 7)
+  const rot = bikeRotationForWeek(weekNo)
+  return SVETA_WEEK_TEMPLATE.map((dayTpl) => {
+    const date = addDaysIso(wMonday, dayTpl.dayOfWeek - 1)
+    let bikeTemplateIdOverride: string | undefined
+    let bikeCycleLabel: string | undefined
+    if (dayTpl.sessionType === 'bike') {
+      bikeCycleLabel = rot.label
+      if (dayTpl.dayKey === 'tue-bike-z2') bikeTemplateIdOverride = rot.tueTemplateId
+      else if (dayTpl.dayKey === 'thu-bike-recovery') bikeTemplateIdOverride = rot.thuTemplateId
+      else if (dayTpl.dayKey === 'fri-bike-base') bikeTemplateIdOverride = rot.friTemplateId
+    }
+    return {
+      id: `sched-w${weekNo}-${dayTpl.dayKey}`,
+      weekNo,
+      dayKey: dayTpl.dayKey,
+      date,
+      status: 'planned',
+      bikeTemplateIdOverride,
+      bikeCycleLabel,
+    }
+  })
+}
+
+export function generateScheduleWeeks(startMondayIso: string, weeksCount = 12): ScheduledSession[] {
   const out: ScheduledSession[] = []
   for (let w = 1; w <= weeksCount; w++) {
-    const wMonday = addDaysIso(startMondayIso, (w - 1) * 7)
-    for (const dayTpl of SVETA_WEEK_TEMPLATE) {
-      const date = addDaysIso(wMonday, dayTpl.dayOfWeek - 1)
-      out.push({
-        id: `sched-w${w}-${dayTpl.dayKey}`,
-        weekNo: w,
-        dayKey: dayTpl.dayKey,
-        date,
-        status: 'planned',
-      })
-    }
+    out.push(...generateSingleScheduleWeek(startMondayIso, w))
   }
   return out
+}
+
+/**
+ * Бесконечный цикл: автоматически достраивает будущие недели (сохраняя всю историю и DONE),
+ * чтобы впереди всегда было минимум `minFutureWeeks` недель (по умолчанию 8).
+ */
+export function ensureEndlessScheduleHorizon(
+  existing: ScheduledSession[],
+  startMondayIso: string,
+  today: string,
+  minFutureWeeks = 8,
+): ScheduledSession[] {
+  const horizonDate = addDaysIso(weekStartMonday(today), minFutureWeeks * 7)
+  const existingIds = new Set(existing.map((s) => s.id))
+  const maxWeekNo = existing.reduce((m, s) => Math.max(m, s.weekNo), 0)
+  const maxDate = existing.reduce((m, s) => (s.date > m ? s.date : m), '')
+
+  if (maxDate >= horizonDate && maxWeekNo >= minFutureWeeks) {
+    return existing
+  }
+
+  const next = [...existing]
+  let w = Math.max(1, maxWeekNo + 1)
+  let guard = 0
+  while (guard < 120) {
+    const weekMonday = addDaysIso(startMondayIso, (w - 1) * 7)
+    if (weekMonday > horizonDate && w > minFutureWeeks) break
+    for (const item of generateSingleScheduleWeek(startMondayIso, w)) {
+      if (!existingIds.has(item.id)) {
+        next.push(item)
+        existingIds.add(item.id)
+      }
+    }
+    w++
+    guard++
+  }
+  return next
 }
 
 // ─── HR Zones & Concept2 BikeErg Engine (Age 49 default) ──────────────────

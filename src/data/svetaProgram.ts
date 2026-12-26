@@ -1048,7 +1048,7 @@ export const BIKE_WORKOUT_LIBRARY: BikeWorkoutTemplate[] = [
   {
     id: 'bike-metabolic-25',
     title: 'Concept2: Метаболический буст 30/30 (25 мин)',
-    subtitle: 'Короткая бодрая сессия, когда мало времени',
+    subtitle: 'Короткая бодрая сессия, когда мало времени · разгоняет метаболизм',
     kind: 'intervals',
     durationMin: 25,
     damperRange: '4 – 5',
@@ -1064,11 +1064,91 @@ export const BIKE_WORKOUT_LIBRARY: BikeWorkoutTemplate[] = [
       { label: 'Заминка', minutes: 4, zone: 1, rpmTarget: '70–75', damper: '2', cue: 'Лёгкое кручение.' },
     ],
   },
+  {
+    id: 'bike-z2-striders-32',
+    title: 'Concept2: Z2 + Ускорения 20с (32 мин)',
+    subtitle: 'Жиросжигание в Z2 с 4 короткими импульсами для стимуляции кардио',
+    kind: 'fat_burn',
+    durationMin: 32,
+    damperRange: '3 – 4',
+    dragFactorRange: '88 – 102',
+    paceTargetPer1000m: '2:12 – 2:26 / 1000м',
+    rpmRange: '82 – 96 RPM',
+    zoneLabel: 'Z2 + 4×20с импульса',
+    benefits: 'Ломает адаптацию к монотонному Z2: короткие 20-секундные всплески без закисления ускоряют жиросжигание и держат тонус сердца.',
+    phases: [
+      { label: 'Разминка', minutes: 5, zone: 1, rpmTarget: '76–80', damper: '3', cue: 'Плавный вход.' },
+      { label: '22 мин Z2 + каждые 5 мин по 20с @95 RPM', minutes: 22, zone: 2, rpmTarget: '84 / 95', damper: '3–4', cue: 'Основное время ровно в Z2 (113–131), раз в 5 мин мягкое ускорение 20 сек.' },
+      { label: 'Заминка', minutes: 5, zone: 1, rpmTarget: '70–75', damper: '2', cue: 'Сбрасываем пульс.' },
+    ],
+  },
+  {
+    id: 'bike-z2-long-50',
+    title: 'Concept2: Длинная Z2 База (50 мин)',
+    subtitle: 'Максимальное окисление жиров · 4-я неделя кардио-цикла',
+    kind: 'z2_base',
+    durationMin: 50,
+    damperRange: '3 – 4',
+    dragFactorRange: '85 – 98',
+    paceTargetPer1000m: '2:18 – 2:32 / 1000м',
+    rpmRange: '80 – 86 RPM',
+    zoneLabel: 'Глубокая Zone 2',
+    benefits: 'После 35-й минуты доля жиров в энергообеспечении максимальна — мягкий 50-минутный заезд мощно развивает выносливость и жиросжигание.',
+    phases: [
+      { label: 'Разминка', minutes: 5, zone: 1, rpmTarget: '74–78', damper: '2–3', cue: 'Спокойное вкатывание.' },
+      { label: 'Длинная база Z2', minutes: 40, zone: 2, rpmTarget: '80–86', damper: '3–4', cue: 'Пульс строго в Z2, пей воду каждые 10–15 мин, без скачков в Z3.' },
+      { label: 'Заминка', minutes: 5, zone: 1, rpmTarget: '70–74', damper: '2', cue: 'Лёгкое кручение и растяжка.' },
+    ],
+  },
 ]
 
 export const BIKE_TEMPLATES_BY_ID: Record<string, BikeWorkoutTemplate> = Object.fromEntries(
   BIKE_WORKOUT_LIBRARY.map((t) => [t.id, t]),
 )
+
+export interface BikeWeekRotation {
+  code: 'A' | 'B' | 'C' | 'D'
+  label: string
+  tueTemplateId: string
+  thuTemplateId: string
+  friTemplateId: string
+}
+
+/**
+ * Бесконечная 4-недельная ротация Concept2 BikeErg (A → B → C → D → A...):
+ * базовые силовые повторяются стабильно для прогрессии, а кардио мягко варьируется,
+ * чтобы тело не адаптировалось и жиросжигание постоянно стимулировалось.
+ */
+export const BIKE_ROTATION_CYCLE: BikeWeekRotation[] = [
+  {
+    code: 'A',
+    label: 'Кардио A · Чистая база Z2',
+    tueTemplateId: 'bike-fatburn-30',
+    thuTemplateId: 'bike-recovery-30',
+    friTemplateId: 'bike-z2-base-45',
+  },
+  {
+    code: 'B',
+    label: 'Кардио B · Каденс и жиросжигание',
+    tueTemplateId: 'bike-z2-striders-32',
+    thuTemplateId: 'bike-recovery-30',
+    friTemplateId: 'bike-cadence-ladder-40',
+  },
+  {
+    code: 'C',
+    label: 'Кардио C · Аэробный толчок',
+    tueTemplateId: 'bike-metabolic-25',
+    thuTemplateId: 'bike-recovery-30',
+    friTemplateId: 'bike-aerobic-tempo-38',
+  },
+  {
+    code: 'D',
+    label: 'Кардио D · Длинный жиросжигатель',
+    tueTemplateId: 'bike-fatburn-30',
+    thuTemplateId: 'bike-recovery-30',
+    friTemplateId: 'bike-z2-long-50',
+  },
+]
 
 /**
  * 6-дневная гибридная неделя Светы (Пн — отдых, как в оригинальной программе; Вт–Вс — 5 силовых + 3 Concept2 BikeErg).

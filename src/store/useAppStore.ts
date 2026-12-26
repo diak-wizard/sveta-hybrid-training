@@ -10,9 +10,11 @@ import {
   analyzeProgressiveOverload,
   computeRestAfterSetComplete,
   describeReplacementShift,
+  ensureEndlessScheduleHorizon,
   estimateConcept2Calories,
   formatNum,
   generateScheduleWeeks,
+  generateSingleScheduleWeek,
   getPreviousSessionSets,
   todayIso,
   weekStartMonday,
@@ -71,9 +73,11 @@ export interface AppState {
   updateSettings: (patch: Partial<UserSettings>) => void
   clearFinishedSummary: () => void
 
-  // Schedule
+  // Schedule (endless rolling weekly cycle)
   swapScheduledDates: (idA: string, idB: string) => void
   markScheduledStatus: (id: string, status: 'planned' | 'done' | 'skipped') => void
+  ensureEndlessHorizon: () => void
+  appendMoreWeeks: (count?: number) => void
   resetScheduleFromToday: () => void
 
   // Strength active workout
@@ -211,7 +215,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       settings: DEFAULT_SETTINGS,
       programStartMonday: initialMonday,
-      scheduledSessions: generateScheduleWeeks(initialMonday, 8),
+      scheduledSessions: generateScheduleWeeks(initialMonday, 12),
       workouts: [],
       loggedSets: [],
       bikeSessions: [],
@@ -250,11 +254,38 @@ export const useAppStore = create<AppState>()(
           ),
         })),
 
+      ensureEndlessHorizon: () =>
+        set((state) => {
+          const extended = ensureEndlessScheduleHorizon(
+            state.scheduledSessions,
+            state.programStartMonday,
+            todayIso(),
+            8,
+          )
+          return extended === state.scheduledSessions ? state : { scheduledSessions: extended }
+        }),
+
+      appendMoreWeeks: (count = 4) =>
+        set((state) => {
+          const maxWeek = state.scheduledSessions.reduce((m, s) => Math.max(m, s.weekNo), 0)
+          const existingIds = new Set(state.scheduledSessions.map((s) => s.id))
+          const added = []
+          for (let w = maxWeek + 1; w <= maxWeek + count; w++) {
+            for (const item of generateSingleScheduleWeek(state.programStartMonday, w)) {
+              if (!existingIds.has(item.id)) {
+                added.push(item)
+                existingIds.add(item.id)
+              }
+            }
+          }
+          return { scheduledSessions: [...state.scheduledSessions, ...added] }
+        }),
+
       resetScheduleFromToday: () => {
         const monday = weekStartMonday(todayIso())
         set({
           programStartMonday: monday,
-          scheduledSessions: generateScheduleWeeks(monday, 8),
+          scheduledSessions: generateScheduleWeeks(monday, 12),
         })
       },
 
