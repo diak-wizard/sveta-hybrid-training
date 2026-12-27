@@ -197,6 +197,16 @@ export interface Workout {
   totalSets: number
   totalTonnage: number
   substitutions?: WorkoutSubstitution[]
+  regionFocus?: Partial<Record<AnatomicalRegion, number>>
+}
+
+export interface BodyMeasurement {
+  id: string
+  date: string // YYYY-MM-DD
+  weightKg?: number
+  waistCm?: number
+  neckCm?: number
+  hipsCm?: number
 }
 
 export interface ExerciseNote {
@@ -277,6 +287,7 @@ export interface UserSettings {
   userName: string
   age: number
   maxHrOverride: number | null
+  heightCm?: number | null
   defaultGymMode: WorkoutMode
   theme: ThemeMode
   fontScale: FontScale

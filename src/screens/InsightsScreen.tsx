@@ -8,6 +8,7 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { AnatomicalAtlas } from '../components/AnatomicalAtlas'
+import { BodyCompositionCard } from '../components/BodyCompositionCard'
 import { playTimerChime, unlockAudioForIos } from '../engine/audioAndWakeLock'
 import {
   calculateHrZones,
@@ -81,8 +82,11 @@ export function InsightsScreen() {
         </div>
       </div>
 
-      {/* 17-region Anatomical Recovery Atlas */}
+      {/* 17-region Strava Anatomical Atlas */}
       <AnatomicalAtlas anatomy={anatomy} />
+
+      {/* Female U.S. Navy Body Composition & Dual-Axis Overlaid Chart */}
+      <BodyCompositionCard />
 
       {/* Summary Stats */}
       <div className="grid-3">
@@ -331,7 +335,7 @@ export function InsightsScreen() {
       </div>
 
       <div className="label-xs" style={{ textAlign: 'center', opacity: 0.8 }}>
-        Sveta Hybrid Training · v1.7 (дневник заметок к упражнениям)
+        Sveta Hybrid Training · v1.8 (Strava-силуэт + % жира U.S. Navy)
       </div>
     </div>
   )

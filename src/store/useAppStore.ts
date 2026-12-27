@@ -10,6 +10,7 @@ import {
   analyzeProgressiveOverload,
   applySvetaDec27Adjustment,
   computeRestAfterSetComplete,
+  computeSessionFocus,
   describeReplacementShift,
   ensureEndlessScheduleHorizon,
   estimateConcept2Calories,
@@ -29,6 +30,7 @@ import type {
   ActiveWorkoutState,
   BikeSession,
   BikeWorkoutKind,
+  BodyMeasurement,
   ExerciseNote,
   LoggedSet,
   ScheduledSession,
@@ -58,6 +60,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   userName: 'Света',
   age: 49,
   maxHrOverride: null,
+  heightCm: null,
   defaultGymMode: 'omni_x1_pro',
   theme: 'dark',
   fontScale: 'large',
@@ -74,6 +77,7 @@ export interface AppState {
   loggedSets: LoggedSet[]
   bikeSessions: BikeSession[]
   exerciseNotes: Record<string, ExerciseNote>
+  bodyMeasurements: BodyMeasurement[]
   activeWorkout: ActiveWorkoutState
   lastFinishedSummary: Workout | null
 
@@ -84,6 +88,10 @@ export interface AppState {
   // Personal exercise diary notes (persisted per exercise across workouts)
   saveExerciseNote: (exerciseId: string, text: string) => void
   deleteExerciseNote: (exerciseId: string) => void
+
+  // Body measurements (U.S. Navy body fat % + weight overlay chart)
+  saveBodyMeasurement: (input: Omit<BodyMeasurement, 'id'>) => void
+  deleteBodyMeasurement: (id: string) => void
 
   // Schedule (endless rolling weekly cycle)
   swapScheduledDates: (idA: string, idB: string) => void
@@ -240,6 +248,7 @@ export const useAppStore = create<AppState>()(
       loggedSets: [],
       bikeSessions: [],
       exerciseNotes: {},
+      bodyMeasurements: [],
       activeWorkout: EMPTY_ACTIVE_WORKOUT,
       lastFinishedSummary: null,
 
@@ -258,6 +267,37 @@ export const useAppStore = create<AppState>()(
         }),
 
       clearFinishedSummary: () => set({ lastFinishedSummary: null }),
+
+      saveBodyMeasurement: (input) =>
+        set((state) => {
+          const existing = state.bodyMeasurements.find((m) => m.date === input.date)
+          if (existing) {
+            return {
+              bodyMeasurements: state.bodyMeasurements.map((m) =>
+                m.id === existing.id
+                  ? {
+                      ...m,
+                      weightKg: input.weightKg ?? m.weightKg,
+                      waistCm: input.waistCm ?? m.waistCm,
+                      neckCm: input.neckCm ?? m.neckCm,
+                      hipsCm: input.hipsCm ?? m.hipsCm,
+                    }
+                  : m,
+              ),
+            }
+          }
+          return {
+            bodyMeasurements: [
+              { id: uid('bm'), ...input },
+              ...state.bodyMeasurements,
+            ],
+          }
+        }),
+
+      deleteBodyMeasurement: (id) =>
+        set((state) => ({
+          bodyMeasurements: state.bodyMeasurements.filter((m) => m.id !== id),
+        })),
 
       saveExerciseNote: (exerciseId, text) =>
         set((state) => {
@@ -876,6 +916,14 @@ export const useAppStore = create<AppState>()(
           workingSets.reduce((sum, s) => sum + s.weight * s.reps, 0),
         )
 
+        const focusCounts = new Map<string, number>()
+        for (const ws of workingSets) {
+          focusCounts.set(ws.exerciseId, (focusCounts.get(ws.exerciseId) ?? 0) + 1)
+        }
+        const regionFocus = computeSessionFocus(
+          Array.from(focusCounts.entries()).map(([exerciseId, sets]) => ({ exerciseId, sets })),
+        )
+
         const workout: Workout = {
           id: aw.workoutId,
           scheduledSessionId: aw.scheduledSessionId,
@@ -888,6 +936,7 @@ export const useAppStore = create<AppState>()(
           totalSets: workingSets.length,
           totalTonnage,
           substitutions: substitutions.length > 0 ? substitutions : undefined,
+          regionFocus: Object.keys(regionFocus).length > 0 ? regionFocus : undefined,
         }
 
         const updatedSchedule = aw.scheduledSessionId
@@ -1001,6 +1050,7 @@ export const useAppStore = create<AppState>()(
             loggedSets: s.loggedSets,
             bikeSessions: s.bikeSessions,
             exerciseNotes: s.exerciseNotes,
+            bodyMeasurements: s.bodyMeasurements,
           },
           null,
           2,
@@ -1026,6 +1076,9 @@ export const useAppStore = create<AppState>()(
               parsed.exerciseNotes && typeof parsed.exerciseNotes === 'object'
                 ? { ...state.exerciseNotes, ...parsed.exerciseNotes }
                 : state.exerciseNotes,
+            bodyMeasurements: Array.isArray(parsed.bodyMeasurements)
+              ? parsed.bodyMeasurements
+              : state.bodyMeasurements,
           }))
           return { ok: true }
         } catch {
@@ -1035,7 +1088,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'sveta-hybrid-training-v1',
-      version: 5,
+      version: 6,
       migrate: (persistedState: unknown, version: number) => {
         let state = (persistedState ?? {}) as Record<string, unknown>
         if (version < 2) {
@@ -1086,6 +1139,18 @@ export const useAppStore = create<AppState>()(
                 : {},
           }
         }
+        if (version < 6) {
+          const existingSettings = (state.settings as Record<string, unknown>) ?? {}
+          state = {
+            ...state,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...existingSettings,
+              heightCm: existingSettings.heightCm ?? null,
+            },
+            bodyMeasurements: Array.isArray(state.bodyMeasurements) ? state.bodyMeasurements : [],
+          }
+        }
         return state
       },
       partialize: (state) => ({
@@ -1096,6 +1161,7 @@ export const useAppStore = create<AppState>()(
         loggedSets: state.loggedSets,
         bikeSessions: state.bikeSessions,
         exerciseNotes: state.exerciseNotes,
+        bodyMeasurements: state.bodyMeasurements,
         activeWorkout: state.activeWorkout,
       }),
     },

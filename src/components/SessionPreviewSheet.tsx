@@ -18,10 +18,12 @@ import {
   PROGRAM_DAYS_BY_KEY,
 } from '../data/svetaProgram'
 import { RescheduleSheet } from './RescheduleSheet'
+import { StravaMuscleMap } from './StravaMuscleMap'
 import {
   analyzeProgressiveOverload,
   bikeRotationForWeek,
   calculateHrZones,
+  computeSessionFocus,
   DOW_SHORT_RU,
   formatPreviousSetsSummary,
   formatRuDate,
@@ -306,6 +308,18 @@ export function SessionPreviewSheet({
           {/* ─── STRENGTH PREVIEW ─── */}
           {day.sessionType === 'strength' && (
             <>
+              {day.exercises && day.exercises.length > 0 && (
+                <StravaMuscleMap
+                  mode="focus"
+                  focusMap={computeSessionFocus(
+                    day.exercises.map((s) => ({
+                      exerciseId: previewMode === 'omni_x1_pro' ? s.omniExerciseId : s.gymExerciseId,
+                      sets: s.targetRepsPerSet.length,
+                    })),
+                  )}
+                  compact
+                />
+              )}
               <div className="segmented">
                 <button
                   className={`seg-option ${previewMode === 'omni_x1_pro' ? 'active-omni' : ''}`}

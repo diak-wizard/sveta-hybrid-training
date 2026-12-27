@@ -1094,3 +1094,153 @@ export function computeDetailedAnatomy(params: {
   }
   return result
 }
+
+/**
+ * Нормализованный фокус тренировки (0..1) для Strava-карты в превью и итоге тренировки.
+ */
+export function computeSessionFocus(
+  items: Array<{ exerciseId: string; sets: number }>,
+): Partial<Record<AnatomicalRegion, number>> {
+  const raw: Partial<Record<AnatomicalRegion, number>> = {}
+  for (const item of items) {
+    if (item.sets <= 0) continue
+    const ex = EXERCISES_BY_ID[item.exerciseId]
+    if (!ex) continue
+    for (const [regKey, weight] of Object.entries(ex.regionWeights)) {
+      const reg = regKey as AnatomicalRegion
+      const w = weight ?? 0
+      if (w <= 0) continue
+      raw[reg] = (raw[reg] ?? 0) + w * item.sets
+    }
+  }
+  const vals = Object.values(raw).filter((v): v is number => typeof v === 'number' && v > 0)
+  if (vals.length === 0) return {}
+  const maxVal = Math.max(3, ...vals)
+  const out: Partial<Record<AnatomicalRegion, number>> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'number' && v > 0) {
+      out[k as AnatomicalRegion] = Math.min(1, Math.max(0, v / maxVal))
+    }
+  }
+  return out
+}
+
+export interface FemaleBodyCompositionResult {
+  bodyFatPct: number
+  method: 'us_navy' | 'rfm'
+  methodLabelRu: string
+  categoryLabelRu: string
+  zoneIndex: 0 | 1 | 2 | 3 // 0 athlete, 1 fitness, 2 average, 3 above
+  leanMassKg: number | null
+  fatMassKg: number | null
+  waistToHeightRatio: number
+  missingForBestAccuracy: string | null
+}
+
+/**
+ * Расчёт процента жира для женщин по валидированной формуле U.S. Navy (Hodgdon & Beckett, 1984):
+ * рост + талия (самое узкое место) + бёдра (самая широкая точка ягодиц) + шея (чуть ниже гортани).
+ * Если шея или бёдра ещё не введены — использует запасную оценку RFM (Relative Fat Mass).
+ */
+export function calculateFemaleBodyComposition(params: {
+  heightCm?: number | null
+  waistCm?: number | null
+  neckCm?: number | null
+  hipsCm?: number | null
+  weightKg?: number | null
+}): FemaleBodyCompositionResult | null {
+  const { heightCm, waistCm, neckCm, hipsCm, weightKg } = params
+  if (!heightCm || heightCm < 130 || heightCm > 220) return null
+  if (!waistCm || waistCm < 45 || waistCm > 170) return null
+
+  let rawBf: number
+  let method: 'us_navy' | 'rfm'
+  let missing: string | null = null
+
+  const hasValidNeck = typeof neckCm === 'number' && neckCm >= 22 && neckCm <= 55
+  const hasValidHips = typeof hipsCm === 'number' && hipsCm >= 65 && hipsCm <= 180
+
+  if (hasValidNeck && hasValidHips && waistCm + hipsCm! > neckCm! + 10) {
+    const denom =
+      1.29579 -
+      0.35004 * Math.log10(waistCm + hipsCm! - neckCm!) +
+      0.221 * Math.log10(heightCm)
+    rawBf = Math.min(65, Math.max(8, 495 / denom - 450))
+    method = 'us_navy'
+  } else {
+    rawBf = Math.min(65, Math.max(8, 76 - 20 * (heightCm / waistCm)))
+    method = 'rfm'
+    const need: string[] = []
+    if (!hasValidNeck) need.push('шею')
+    if (!hasValidHips) need.push('бёдра')
+    missing = `Добавь ${need.join(' и ')} (см) для точной женской формулы U.S. Navy`
+  }
+
+  const bodyFatPct = Math.round(rawBf * 10) / 10
+  let categoryLabelRu: string
+  let zoneIndex: 0 | 1 | 2 | 3
+  if (bodyFatPct < 14) {
+    categoryLabelRu = 'Мин. жир'
+    zoneIndex = 0
+  } else if (bodyFatPct < 21) {
+    categoryLabelRu = 'Атлет'
+    zoneIndex = 0
+  } else if (bodyFatPct < 25) {
+    categoryLabelRu = 'Фитнес'
+    zoneIndex = 1
+  } else if (bodyFatPct < 32) {
+    categoryLabelRu = 'Норма'
+    zoneIndex = 2
+  } else {
+    categoryLabelRu = 'Выше нормы'
+    zoneIndex = 3
+  }
+
+  const validWeight = typeof weightKg === 'number' && weightKg >= 35 && weightKg <= 220 ? weightKg : null
+  const fatMassKg = validWeight !== null ? Math.round(validWeight * (bodyFatPct / 100) * 10) / 10 : null
+  const leanMassKg = validWeight !== null ? Math.round((validWeight - validWeight * (bodyFatPct / 100)) * 10) / 10 : null
+  const waistToHeightRatio = Math.round((waistCm / heightCm) * 100) / 100
+
+  return {
+    bodyFatPct,
+    method,
+    methodLabelRu: method === 'us_navy' ? 'U.S. Navy (Hodgdon–Beckett)' : 'RFM (оценка без бёдер/шеи)',
+    categoryLabelRu,
+    zoneIndex,
+    leanMassKg,
+    fatMassKg,
+    waistToHeightRatio,
+    missingForBestAccuracy: missing,
+  }
+}
+
+export function buildBodyCompositionTrend(
+  measurements: Array<{ date: string; weightKg?: number; waistCm?: number; neckCm?: number; hipsCm?: number }>,
+  heightCm?: number | null,
+): Array<{ date: string; result: FemaleBodyCompositionResult }> {
+  if (!heightCm || heightCm < 130 || heightCm > 220) return []
+  const sorted = [...measurements].sort((a, b) => a.date.localeCompare(b.date))
+  let lastWaist: number | undefined
+  let lastNeck: number | undefined
+  let lastHips: number | undefined
+  let lastWeight: number | undefined
+  const out: Array<{ date: string; result: FemaleBodyCompositionResult }> = []
+  for (const m of sorted) {
+    const touched = m.waistCm !== undefined || m.neckCm !== undefined || m.hipsCm !== undefined
+    if (m.waistCm !== undefined) lastWaist = m.waistCm
+    if (m.neckCm !== undefined) lastNeck = m.neckCm
+    if (m.hipsCm !== undefined) lastHips = m.hipsCm
+    if (m.weightKg !== undefined) lastWeight = m.weightKg
+    if (!touched) continue
+    const res = calculateFemaleBodyComposition({
+      heightCm,
+      waistCm: lastWaist,
+      neckCm: lastNeck,
+      hipsCm: lastHips,
+      weightKg: lastWeight,
+    })
+    if (res) out.push({ date: m.date, result: res })
+  }
+  return out
+}
+

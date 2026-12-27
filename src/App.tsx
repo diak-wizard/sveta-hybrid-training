@@ -5,6 +5,7 @@ import { BikeErgScreen } from './screens/BikeErgScreen'
 import { CalendarScreen } from './screens/CalendarScreen'
 import { InsightsScreen } from './screens/InsightsScreen'
 import { TodayScreen } from './screens/TodayScreen'
+import { StravaMuscleMap } from './components/StravaMuscleMap'
 import { modeBadge, modeUnit } from './engine/trainingEngine'
 import { useAppStore } from './store/useAppStore'
 
@@ -145,6 +146,11 @@ export function App() {
                   {lastFinished.totalTonnage} {modeUnit(lastFinished.gymMode)}
                 </span>
               </div>
+              {lastFinished.regionFocus && Object.keys(lastFinished.regionFocus).length > 0 && (
+                <div style={{ width: '100%' }}>
+                  <StravaMuscleMap mode="focus" focusMap={lastFinished.regionFocus} compact />
+                </div>
+              )}
               <p className="body-sm" style={{ maxWidth: 340 }}>
                 Анатомическая карта восстановления обновлена, а веса и повторы учтены для прогрессии на следующей тренировке.
               </p>

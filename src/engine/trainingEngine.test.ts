@@ -7,9 +7,12 @@ import {
 import {
   analyzeProgressiveOverload,
   bikeErgPaceSecPer1000m,
+  buildBodyCompositionTrend,
+  calculateFemaleBodyComposition,
   calculateHrZones,
   computeDetailedAnatomy,
   computeRestAfterSetComplete,
+  computeSessionFocus,
   estimateConcept2Calories,
   estimateMaxHr,
   getPreviousSessionSets,
@@ -335,5 +338,63 @@ describe('Endless Weekly Cycle & Rotating Concept2 Fat-Burn Mesocycle', () => {
     ).toBe('18×15 · 20×12 · 22×10 кг')
 
     expect(formatPreviousSetsSummary([], 'магн.')).toBeNull()
+  })
+})
+
+describe('Female U.S. Navy body composition & session focus', () => {
+  it('computes accurate female U.S. Navy body fat %, lean/fat mass, and RFM fallback', () => {
+    const res = calculateFemaleBodyComposition({
+      heightCm: 166,
+      waistCm: 72,
+      neckCm: 33,
+      hipsCm: 98,
+      weightKg: 62,
+    })
+    expect(res).not.toBeNull()
+    expect(res!.method).toBe('us_navy')
+    expect(Math.abs(res!.bodyFatPct - 26.7)).toBeLessThan(0.5)
+    expect(res!.categoryLabelRu).toBe('Норма')
+    expect(res!.leanMassKg).not.toBeNull()
+    expect(res!.fatMassKg).not.toBeNull()
+    expect(Math.abs(res!.leanMassKg! + res!.fatMassKg! - 62)).toBeLessThan(0.3)
+    expect(res!.waistToHeightRatio).toBeCloseTo(0.43, 2)
+    expect(res!.missingForBestAccuracy).toBeNull()
+
+    const fallback = calculateFemaleBodyComposition({
+      heightCm: 166,
+      waistCm: 72,
+      neckCm: 33,
+    })
+    expect(fallback).not.toBeNull()
+    expect(fallback!.method).toBe('rfm')
+    expect(fallback!.missingForBestAccuracy).toContain('бёдра')
+  })
+
+  it('builds chronological trend carrying forward latest neck & hips', () => {
+    const trend = buildBodyCompositionTrend(
+      [
+        { date: '2026-12-01', weightKg: 63, waistCm: 74, neckCm: 33, hipsCm: 99 },
+        { date: '2026-12-15', weightKg: 62, waistCm: 72 },
+      ],
+      166,
+    )
+    expect(trend).toHaveLength(2)
+    expect(trend[1].result.method).toBe('us_navy')
+    expect(trend[1].result.bodyFatPct).toBeLessThan(trend[0].result.bodyFatPct)
+  })
+
+  it('normalizes session focus from exercise region weights', () => {
+    const day = SVETA_WEEK_TEMPLATE.find((d) => d.sessionType === 'strength' && d.exercises?.length)
+    expect(day).toBeDefined()
+    const focus = computeSessionFocus(
+      day!.exercises!.map((slot) => ({
+        exerciseId: slot.omniExerciseId,
+        sets: slot.targetRepsPerSet.length,
+      })),
+    )
+    const vals = Object.values(focus).filter((v): v is number => typeof v === 'number')
+    expect(vals.length).toBeGreaterThan(0)
+    expect(Math.max(...vals)).toBeGreaterThan(0.7)
+    expect(Math.max(...vals)).toBeLessThanOrEqual(1)
   })
 })
