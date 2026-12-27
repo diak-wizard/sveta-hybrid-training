@@ -196,10 +196,12 @@ export function TodayScreen({
           onClick={onOpenActiveWorkout}
         >
           <div className="row-between">
-            <div>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <div className="eyebrow">ИДЁТ ТРЕНИРОВКА · {modeBadge(activeWorkout.gymMode)}</div>
-              <div style={{ fontWeight: 800, fontSize: 16, marginTop: 2 }}>{activeWorkout.title}</div>
-              <div className="body-sm" style={{ marginTop: 2 }}>
+              <div style={{ fontWeight: 800, fontSize: 'var(--fs-card-title)', marginTop: 3 }}>
+                {activeWorkout.title}
+              </div>
+              <div className="body-sm" style={{ marginTop: 3 }}>
                 Выполнено подходов:{' '}
                 {activeWorkout.exercises.reduce(
                   (acc, e) => acc + e.sets.filter((s) => s.completed && !s.isWarmup).length,
@@ -208,7 +210,7 @@ export function TodayScreen({
                 · Вернуться
               </div>
             </div>
-            <Play size={22} style={{ color: 'var(--accent-coral-text)' }} />
+            <Play size={22} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
           </div>
         </button>
       )}
@@ -216,17 +218,17 @@ export function TodayScreen({
       {/* Weekly Rhythm Hero */}
       <div className="card">
         <div className="row-between">
-          <div>
-            <div className="row-gap" style={{ gap: 8 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="row-gap" style={{ gap: 8, flexWrap: 'wrap' }}>
               <span className="section-title">Неделя · 6 дней</span>
               <span className="badge badge-coral">
-                <Flame size={12} /> {weekStrengthDone}/4 сил.
+                <Flame size={13} /> {weekStrengthDone}/4 сил.
               </span>
             </div>
-            <div className="body-sm" style={{ marginTop: 3 }}>
+            <div className="body-sm" style={{ marginTop: 4 }}>
               Concept2 Z2: <strong className="tabular">{weekBikeMin}</strong> /{' '}
               {settings.weeklyBikeGoalMin} мин · пульс Z2{' '}
-              <span className="tabular" style={{ color: 'var(--accent-mint-text)', fontWeight: 600 }}>
+              <span className="tabular" style={{ color: 'var(--accent-mint-text)', fontWeight: 700 }}>
                 {z2.minBpm}–{z2.maxBpm}
               </span>
             </div>
@@ -244,8 +246,8 @@ export function TodayScreen({
               <span
                 className="label-xs"
                 style={{
-                  fontWeight: idx === todayDowIdx ? 800 : 600,
-                  color: idx === todayDowIdx ? 'var(--accent-coral-text)' : 'var(--text-muted)',
+                  fontWeight: idx === todayDowIdx ? 800 : 700,
+                  color: idx === todayDowIdx ? 'var(--accent-coral-text)' : 'var(--text-secondary)',
                 }}
               >
                 {item.label}
@@ -254,14 +256,14 @@ export function TodayScreen({
                 className={`week-day-dot ${item.stateClass} ${idx === todayDowIdx ? 'today' : ''}`}
               >
                 {item.hasDone ? (
-                  <Check size={14} strokeWidth={3} />
+                  <Check size={15} strokeWidth={3} />
                 ) : !item.primarySession ||
                   PROGRAM_DAYS_BY_KEY[item.primarySession.dayKey]?.sessionType === 'rest' ? (
                   '–'
                 ) : PROGRAM_DAYS_BY_KEY[item.primarySession.dayKey]?.sessionType === 'bike' ? (
-                  <Bike size={13} />
+                  <Bike size={15} />
                 ) : (
-                  <Dumbbell size={13} />
+                  <Dumbbell size={15} />
                 )}
               </span>
             </button>
@@ -276,13 +278,13 @@ export function TodayScreen({
       {todaySessions.length === 0 && (
         <div className="card">
           <div className="row-between">
-            <div>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <span className="eyebrow eyebrow-mint">Сегодня свободно</span>
               <h2 className="section-title" style={{ marginTop: 2 }}>
                 День без тренировок (перенесено)
               </h2>
             </div>
-            <Moon size={20} style={{ color: 'var(--accent-mint-text)' }} />
+            <Moon size={22} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
           </div>
           <p className="body-sm">
             Запланированная тренировка перенесена на другой день. Отдыхай, восстанавливайся или загляни в календарь.
@@ -302,28 +304,27 @@ export function TodayScreen({
           return (
             <div key={session.id} className="card">
               <div className="row-between">
-                <div>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <span className="eyebrow eyebrow-mint">Выходной · Отдых</span>
                   <h2 className="section-title" style={{ marginTop: 2 }}>
                     {day.title}
                   </h2>
                 </div>
-                <Moon size={20} style={{ color: 'var(--accent-mint-text)' }} />
+                <Moon size={22} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
               </div>
               <p className="body-sm">{day.subtitle}</p>
-              <div className="row-gap">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <button
-                  className="btn btn-primary btn-sm"
-                  style={{ flex: 1 }}
+                  className="btn btn-primary btn-full"
                   onClick={() => setRescheduleTarget(session)}
                 >
-                  <ArrowLeftRight size={14} /> Взять тренировку на сегодня
+                  <ArrowLeftRight size={17} /> Взять тренировку на сегодня
                 </button>
                 <button
-                  className="btn btn-tonal btn-sm"
+                  className="btn btn-tonal btn-sm btn-full"
                   onClick={() => onOpenBike('bike-recovery-30')}
                 >
-                  <Bike size={15} /> Вело
+                  <Bike size={16} /> Лёгкий заезд на Concept2
                 </button>
               </div>
             </div>
@@ -341,11 +342,11 @@ export function TodayScreen({
                 style={{ width: '100%', textAlign: 'left' }}
                 onClick={() => setPreviewSession(session)}
               >
-                <div className="row-gap" style={{ flex: 1 }}>
+                <div className="row-gap" style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
-                      width: 38,
-                      height: 38,
+                      width: 42,
+                      height: 42,
                       borderRadius: 12,
                       background: 'var(--accent-sky-soft)',
                       color: 'var(--accent-sky-text)',
@@ -355,20 +356,22 @@ export function TodayScreen({
                       flexShrink: 0,
                     }}
                   >
-                    <Bike size={19} />
+                    <Bike size={21} />
                   </div>
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <span className="eyebrow eyebrow-sky">
                       {rotLabel}
                       {session.status === 'skipped' ? ' · ПРОПУЩЕНО' : ''}
                     </span>
-                    <div style={{ fontWeight: 800, fontSize: 16 }}>{bikeTitle}</div>
+                    <div style={{ fontWeight: 800, fontSize: 'var(--fs-card-title)', lineHeight: 1.25 }}>
+                      {bikeTitle}
+                    </div>
                   </div>
                 </div>
                 {session.status === 'done' ? (
-                  <CheckCircle2 size={20} style={{ color: 'var(--accent-mint-text)' }} />
+                  <CheckCircle2 size={22} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
                 ) : (
-                  <ChevronRight size={18} style={{ color: 'var(--text-muted)' }} />
+                  <ChevronRight size={20} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                 )}
               </button>
 
@@ -380,22 +383,23 @@ export function TodayScreen({
                 </div>
               )}
 
-              <div className="row-gap">
+              <div className="row-gap" style={{ flexWrap: 'wrap' }}>
                 <button
                   className="btn btn-sky"
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 190px' }}
                   onClick={() => onOpenBike(bikeTpl?.id ?? day.bikeTemplateId, session.id)}
                 >
-                  <Bike size={16} />
+                  <Bike size={18} />
                   {session.status === 'done' ? 'Заезд записан · открыть' : 'Начать / Записать'}
                 </button>
                 {session.status !== 'done' && (
                   <button
                     className="btn btn-outline"
+                    style={{ flex: '0 1 auto' }}
                     onClick={() => setRescheduleTarget(session)}
                     title="Перенести на другой день"
                   >
-                    <ArrowLeftRight size={16} /> Перенести
+                    <ArrowLeftRight size={17} /> Перенести
                   </button>
                 )}
               </div>
@@ -412,11 +416,11 @@ export function TodayScreen({
               style={{ width: '100%', textAlign: 'left' }}
               onClick={() => setPreviewSession(session)}
             >
-              <div className="row-gap" style={{ flex: 1 }}>
+              <div className="row-gap" style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    width: 40,
-                    height: 40,
+                    width: 42,
+                    height: 42,
                     borderRadius: 12,
                     background: 'var(--accent-coral-soft)',
                     color: 'var(--accent-coral-text)',
@@ -426,19 +430,21 @@ export function TodayScreen({
                     flexShrink: 0,
                   }}
                 >
-                  <Dumbbell size={20} />
+                  <Dumbbell size={21} />
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <span className="eyebrow">
                     Силовая по плану{session.status === 'skipped' ? ' · ПРОПУЩЕНО' : ''}
                   </span>
-                  <div style={{ fontWeight: 800, fontSize: 17 }}>{day.title}</div>
+                  <div style={{ fontWeight: 800, fontSize: 'var(--fs-section)', lineHeight: 1.22 }}>
+                    {day.title}
+                  </div>
                 </div>
               </div>
               {session.status === 'done' ? (
-                <CheckCircle2 size={20} style={{ color: 'var(--accent-mint-text)' }} />
+                <CheckCircle2 size={22} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
               ) : (
-                <ChevronRight size={18} style={{ color: 'var(--text-muted)' }} />
+                <ChevronRight size={20} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               )}
             </button>
 
@@ -461,7 +467,7 @@ export function TodayScreen({
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 5,
+                gap: 6,
                 textAlign: 'left',
                 width: '100%',
               }}
@@ -472,15 +478,7 @@ export function TodayScreen({
                 const ex = EXERCISES_BY_ID[exId]
                 const ssTag = slot.supersetPair ? `[SS ${slot.supersetPair}] ` : ''
                 return (
-                  <div
-                    key={slot.id}
-                    className="body-sm"
-                    style={{
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
+                  <div key={slot.id} className="body-sm clamp-2">
                     • {ssTag}
                     {ex?.nameRu ?? exId} — {slot.targetRepsPerSet.length}×{slot.targetRepsPerSet[0]}
                   </div>
@@ -505,7 +503,7 @@ export function TodayScreen({
                   onOpenActiveWorkout()
                 }}
               >
-                <Play size={16} />
+                <Play size={18} />
                 Начать ({modeBadge(todayMode)})
               </button>
               {session.status !== 'done' && (
@@ -514,7 +512,7 @@ export function TodayScreen({
                   onClick={() => setRescheduleTarget(session)}
                   title="Перенести на другой день"
                 >
-                  <ArrowLeftRight size={16} />
+                  <ArrowLeftRight size={18} />
                 </button>
               )}
             </div>
@@ -525,7 +523,7 @@ export function TodayScreen({
       {/* Upcoming Workouts Card (tap any title -> full preview!) */}
       {upcomingSessions.length > 0 && (
         <div className="card">
-          <div className="row-between">
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
             <h2 className="section-title">Ближайшие по плану</h2>
             <button
               className="label-xs"
@@ -536,7 +534,7 @@ export function TodayScreen({
             </button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             {upcomingSessions.map((sess) => {
               const d = PROGRAM_DAYS_BY_KEY[sess.dayKey]
               if (!d) return null
@@ -545,34 +543,34 @@ export function TodayScreen({
                 <button
                   key={sess.id}
                   className="card-subtle clickable"
-                  style={{ width: '100%', textAlign: 'left', padding: '11px 12px' }}
+                  style={{ width: '100%', textAlign: 'left', padding: '12px 13px' }}
                   onClick={() => setPreviewSession(sess)}
                 >
                   <div className="row-between">
                     <div className="row-gap" style={{ flex: 1, minWidth: 0 }}>
                       {d.sessionType === 'bike' ? (
-                        <Bike size={17} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
+                        <Bike size={19} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
                       ) : (
-                        <Dumbbell size={17} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
+                        <Dumbbell size={19} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
                       )}
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="label-xs">
                           {dow} · {formatRuDate(sess.date)}
                         </div>
                         <div
+                          className="clamp-2"
                           style={{
                             fontWeight: 700,
-                            fontSize: 14,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
+                            fontSize: 'var(--fs-item-title)',
+                            lineHeight: 1.25,
+                            marginTop: 2,
                           }}
                         >
                           {resolveSessionTitle(sess)}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                    <ChevronRight size={18} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                   </div>
                 </button>
               )

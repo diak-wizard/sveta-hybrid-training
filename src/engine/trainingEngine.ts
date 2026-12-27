@@ -82,6 +82,26 @@ export function formatNum(v: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',')
 }
 
+/**
+ * Краткая читаемая сводка весов и повторов прошлой тренировки по упражнению:
+ * - если все подходы были с одним весом → «22 магн. × 15 / 15 / 14 / 12»
+ * - если веса отличались (пирамида / дропсет) → «18×15 · 20×12 · 22×10 магн.»
+ */
+export function formatPreviousSetsSummary(
+  prevSets: { weight: number; reps: number; rpe?: number | null }[],
+  unit: string,
+): string | null {
+  if (prevSets.length === 0) return null
+  const valid = prevSets.filter((s) => s.weight > 0 || s.reps > 0)
+  if (valid.length === 0) return null
+  const firstW = valid[0].weight
+  const sameWeight = valid.every((s) => Math.abs(s.weight - firstW) < 0.05)
+  if (sameWeight && firstW > 0) {
+    return `${formatNum(firstW)} ${unit} × ${valid.map((s) => s.reps).join(' / ')}`
+  }
+  return `${valid.map((s) => `${formatNum(s.weight)}×${s.reps}`).join(' · ')} ${unit}`
+}
+
 // ─── Date & Schedule Helpers ──────────────────────────────────────────────
 
 export function toIsoDate(d: Date): string {

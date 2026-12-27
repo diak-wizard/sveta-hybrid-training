@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   maxHrOverride: null,
   defaultGymMode: 'omni_x1_pro',
   theme: 'dark',
+  fontScale: 'large',
   soundEnabled: true,
   weeklyBikeGoalMin: 75, // 2 заезда Concept2 в неделю (30–50 мин)
   preferredReplacements: {},
@@ -238,8 +239,13 @@ export const useAppStore = create<AppState>()(
       updateSettings: (patch) =>
         set((state) => {
           const next = { ...state.settings, ...patch }
-          if (typeof document !== 'undefined' && patch.theme) {
-            document.documentElement.setAttribute('data-theme', patch.theme)
+          if (typeof document !== 'undefined') {
+            if (patch.theme) {
+              document.documentElement.setAttribute('data-theme', patch.theme)
+            }
+            if (patch.fontScale) {
+              document.documentElement.setAttribute('data-font-scale', patch.fontScale)
+            }
           }
           return { settings: next }
         }),
@@ -995,7 +1001,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'sveta-hybrid-training-v1',
-      version: 3,
+      version: 4,
       migrate: (persistedState: unknown, version: number) => {
         let state = (persistedState ?? {}) as Record<string, unknown>
         if (version < 2) {
@@ -1024,6 +1030,17 @@ export const useAppStore = create<AppState>()(
             ...state,
             programStartMonday: monday,
             scheduledSessions: applySvetaDec27Adjustment(hydrated, monday),
+          }
+        }
+        if (version < 4) {
+          const existingSettings = (state.settings as Record<string, unknown>) ?? {}
+          state = {
+            ...state,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...existingSettings,
+              fontScale: 'large',
+            },
           }
         }
         return state

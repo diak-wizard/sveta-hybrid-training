@@ -265,12 +265,15 @@ export interface ActiveWorkoutState {
   restTimerLabel: string
 }
 
+export type FontScale = 'normal' | 'large' | 'xlarge'
+
 export interface UserSettings {
   userName: string
   age: number
   maxHrOverride: number | null
   defaultGymMode: WorkoutMode
   theme: ThemeMode
+  fontScale: FontScale
   soundEnabled: boolean
   weeklyBikeGoalMin: number
   /** Key: originalExerciseId -> preferred replacementExerciseId */

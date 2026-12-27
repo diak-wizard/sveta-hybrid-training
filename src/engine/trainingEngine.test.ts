@@ -309,4 +309,31 @@ describe('Endless Weekly Cycle & Rotating Concept2 Fat-Burn Mesocycle', () => {
     expect(adjusted.find((s) => s.date === '2027-01-03')?.dayKey).toBe('sun-rest')
     expect(adjusted.find((s) => s.date === '2027-01-04')?.dayKey).toBe('mon-1-back-chest')
   })
+
+  it('formats previous workout weights clearly for both uniform and pyramid sets', async () => {
+    const { formatPreviousSetsSummary } = await import('./trainingEngine')
+    expect(
+      formatPreviousSetsSummary(
+        [
+          { weight: 22, reps: 15, rpe: 8 },
+          { weight: 22, reps: 15, rpe: 8 },
+          { weight: 22, reps: 14, rpe: 8.5 },
+        ],
+        'магн.',
+      ),
+    ).toBe('22 магн. × 15 / 15 / 14')
+
+    expect(
+      formatPreviousSetsSummary(
+        [
+          { weight: 18, reps: 15, rpe: 7.5 },
+          { weight: 20, reps: 12, rpe: 8 },
+          { weight: 22, reps: 10, rpe: 8.5 },
+        ],
+        'кг',
+      ),
+    ).toBe('18×15 · 20×12 · 22×10 кг')
+
+    expect(formatPreviousSetsSummary([], 'магн.')).toBeNull()
+  })
 })

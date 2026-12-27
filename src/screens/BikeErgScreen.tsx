@@ -188,16 +188,16 @@ export function BikeErgScreen({
 
       {/* Personalized HR Zone 2 & Weekly Base Card */}
       <div className="card">
-        <div className="row-between">
-          <div>
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <span className="eyebrow eyebrow-mint">
               Зона жиросжигания ({settings.age} лет · ЧССмакс ~{maxHr})
             </span>
             <div className="row-gap" style={{ marginTop: 4 }}>
-              <Heart size={18} style={{ color: 'var(--accent-mint-text)' }} />
+              <Heart size={20} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
               <span
                 className="tabular"
-                style={{ fontSize: 22, fontWeight: 800, color: 'var(--accent-mint-text)' }}
+                style={{ fontSize: 'var(--fs-metric)', fontWeight: 800, color: 'var(--accent-mint-text)' }}
               >
                 {z2.minBpm} – {z2.maxBpm} уд/мин
               </span>
@@ -215,15 +215,15 @@ export function BikeErgScreen({
           />
         </div>
 
-        <div className="row-between label-xs">
+        <div className="row-between label-xs" style={{ flexWrap: 'wrap', gap: 4 }}>
           <span>На этой неделе: ~{weekBikeKcal} ккал на BikeErg</span>
-          <span>Рекомендуемый Damper: 3–4 (DF 85–100)</span>
+          <span>Damper: 3–4 (DF 85–100)</span>
         </div>
 
         {/* Compact HR Zone Reference */}
         <div className="grid-3" style={{ gap: 6 }}>
           {hrZones.slice(0, 3).map((z) => (
-            <div key={z.zone} className="card-subtle" style={{ padding: '8px 9px', gap: 2 }}>
+            <div key={z.zone} className="card-subtle" style={{ padding: '9px 8px', gap: 3 }}>
               <div
                 className="label-xs"
                 style={{
@@ -236,9 +236,9 @@ export function BikeErgScreen({
                         : 'var(--accent-amber-text)',
                 }}
               >
-                {z.shortLabel} · {z.zone === 1 ? 'Восст.' : z.zone === 2 ? 'Жиросжиг.' : 'Темп'}
+                {z.shortLabel} · {z.zone === 1 ? 'Восст.' : z.zone === 2 ? 'Жир.' : 'Темп'}
               </div>
-              <div className="tabular" style={{ fontWeight: 700, fontSize: 13 }}>
+              <div className="tabular" style={{ fontWeight: 800, fontSize: 'var(--fs-sm)' }}>
                 {z.minBpm}–{z.maxBpm}
               </div>
             </div>
@@ -255,24 +255,24 @@ export function BikeErgScreen({
             borderColor: 'var(--accent-sky)',
           }}
         >
-          <div className="row-between">
+          <div className="row-between" style={{ flexWrap: 'wrap' }}>
             <span className="badge badge-sky">
               Фаза {currentPhaseIdx + 1}/{activeTpl.phases.length} · Z
               {activeTpl.phases[currentPhaseIdx].zone}
             </span>
-            <span className="tabular" style={{ fontWeight: 800, fontSize: 22 }}>
+            <span className="tabular" style={{ fontWeight: 800, fontSize: 'var(--fs-metric)' }}>
               {Math.floor(phaseLeftSec / 60)}:{String(phaseLeftSec % 60).padStart(2, '0')}
             </span>
           </div>
 
           <div>
-            <div style={{ fontWeight: 800, fontSize: 16 }}>
+            <div style={{ fontWeight: 800, fontSize: 'var(--fs-card-title)' }}>
               {activeTpl.phases[currentPhaseIdx].label}
             </div>
-            <p className="body-sm" style={{ marginTop: 2, color: 'var(--text-primary)' }}>
+            <p className="body-sm" style={{ marginTop: 3, color: 'var(--text-primary)' }}>
               {activeTpl.phases[currentPhaseIdx].cue}
             </p>
-            <div className="row-gap label-xs" style={{ marginTop: 6, fontWeight: 700 }}>
+            <div className="row-gap label-xs" style={{ marginTop: 6, fontWeight: 700, flexWrap: 'wrap' }}>
               <span>RPM: {activeTpl.phases[currentPhaseIdx].rpmTarget}</span>
               <span>· Damper: {activeTpl.phases[currentPhaseIdx].damper}</span>
               <span>
@@ -282,18 +282,18 @@ export function BikeErgScreen({
             </div>
           </div>
 
-          <div className="row-gap">
+          <div className="row-gap" style={{ flexWrap: 'wrap' }}>
             <button
               className="btn btn-tonal btn-sm"
-              style={{ flex: 1 }}
+              style={{ flex: '1 1 120px' }}
               onClick={() => setGuidedPaused((p) => !p)}
             >
-              {guidedPaused ? <Play size={14} /> : <Pause size={14} />}
+              {guidedPaused ? <Play size={15} /> : <Pause size={15} />}
               {guidedPaused ? 'Продолжить' : 'Пауза'}
             </button>
             <button
               className="btn btn-sky btn-sm"
-              style={{ flex: 1 }}
+              style={{ flex: '1 1 160px' }}
               onClick={() => {
                 const minsDone = Math.max(1, Math.round(guidedElapsedSec / 60))
                 setGuidedRunning(false)
@@ -303,7 +303,7 @@ export function BikeErgScreen({
                 setShowLogForm(true)
               }}
             >
-              <Square size={13} /> Завершить и записать
+              <Square size={14} /> Завершить
             </button>
           </div>
         </div>
@@ -314,7 +314,7 @@ export function BikeErgScreen({
         <div className="card">
           <div className="row-between">
             <h2 className="section-title">Записать заезд (PM5)</h2>
-            <button className="label-xs" onClick={() => setShowLogForm(false)}>
+            <button className="label-xs" style={{ fontWeight: 700 }} onClick={() => setShowLogForm(false)}>
               Скрыть
             </button>
           </div>
@@ -377,8 +377,8 @@ export function BikeErgScreen({
             </div>
           </div>
 
-          <div className="card-subtle" style={{ padding: '9px 12px' }}>
-            <div className="row-between label-xs">
+          <div className="card-subtle" style={{ padding: '10px 12px' }}>
+            <div className="row-between label-xs" style={{ flexWrap: 'wrap', gap: 4 }}>
               <span>Расчёт PM5 по мощности:</span>
               <span className="tabular" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                 {autoPace}/1000м · ~{autoKcal} ккал
@@ -420,7 +420,7 @@ export function BikeErgScreen({
               onClearInitial?.()
             }}
           >
-            <CheckCircle2 size={16} /> Сохранить заезд
+            <CheckCircle2 size={18} /> Сохранить заезд
           </button>
         </div>
       )}
@@ -436,24 +436,26 @@ export function BikeErgScreen({
               className="card"
               style={{
                 borderColor: isSelected ? 'var(--accent-sky)' : 'var(--border-subtle)',
-                padding: 14,
+                padding: 15,
               }}
               onClick={() => setSelectedTplId(tpl.id)}
             >
               <div className="row-between" style={{ alignItems: 'flex-start' }}>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="row-gap" style={{ gap: 6, flexWrap: 'wrap' }}>
                     <span className="badge badge-sky">{tpl.zoneLabel}</span>
                     <span className="label-xs tabular" style={{ fontWeight: 700 }}>
-                      <Clock size={12} style={{ verticalAlign: 'middle' }} /> {tpl.durationMin} мин
+                      <Clock size={13} style={{ verticalAlign: 'middle' }} /> {tpl.durationMin} мин
                     </span>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: 15, marginTop: 4 }}>{tpl.title}</div>
-                  <div className="body-sm" style={{ marginTop: 2 }}>
+                  <div style={{ fontWeight: 800, fontSize: 'var(--fs-card-title)', marginTop: 5, lineHeight: 1.25 }}>
+                    {tpl.title}
+                  </div>
+                  <div className="body-sm" style={{ marginTop: 3 }}>
                     {tpl.subtitle}
                   </div>
                 </div>
-                <Bike size={18} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
+                <Bike size={20} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
               </div>
 
               <div className="row-gap label-xs" style={{ flexWrap: 'wrap', gap: 10 }}>
@@ -465,11 +467,11 @@ export function BikeErgScreen({
               {isSelected && (
                 <>
                   <p className="body-sm">{tpl.benefits}</p>
-                  <div className="card-subtle" style={{ gap: 6 }}>
+                  <div className="card-subtle" style={{ gap: 8 }}>
                     {tpl.phases.map((p, i) => (
                       <div key={i} className="row-between" style={{ alignItems: 'flex-start' }}>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 'var(--fs-sm)' }}>
                             {p.label} ({p.minutes} мин)
                           </div>
                           <div className="label-xs">{p.cue}</div>
@@ -478,10 +480,10 @@ export function BikeErgScreen({
                       </div>
                     ))}
                   </div>
-                  <div className="row-gap">
+                  <div className="row-gap" style={{ flexWrap: 'wrap' }}>
                     <button
                       className="btn btn-sky btn-sm"
-                      style={{ flex: 1 }}
+                      style={{ flex: '1 1 170px' }}
                       onClick={(e) => {
                         e.stopPropagation()
                         unlockAudioForIos()
@@ -490,10 +492,11 @@ export function BikeErgScreen({
                         setGuidedRunning(true)
                       }}
                     >
-                      <Play size={14} /> Запустить гид-таймер
+                      <Play size={15} /> Запустить гид-таймер
                     </button>
                     <button
                       className="btn btn-tonal btn-sm"
+                      style={{ flex: '1 1 120px' }}
                       onClick={(e) => {
                         e.stopPropagation()
                         setDurationMin(String(tpl.durationMin))
@@ -517,17 +520,19 @@ export function BikeErgScreen({
           {bikeSessions.slice(0, 12).map((b) => (
             <div key={b.id} className="card-subtle">
               <div className="row-between">
-                <div>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="label-xs">{formatRuDate(b.date)}</div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{b.title}</div>
+                  <div style={{ fontWeight: 700, fontSize: 'var(--fs-item-title)', marginTop: 2 }}>
+                    {b.title}
+                  </div>
                 </div>
                 <button
                   className="btn-icon"
-                  style={{ width: 30, height: 30 }}
+                  style={{ width: 36, height: 36 }}
                   onClick={() => deleteBikeSession(b.id)}
                   aria-label="Удалить заезд"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={16} />
                 </button>
               </div>
               <div className="row-gap label-xs tabular" style={{ flexWrap: 'wrap', gap: 10 }}>

@@ -163,11 +163,13 @@ export function CalendarScreen({
             <ChevronLeft size={18} />
           </button>
 
-          <div style={{ textAlign: 'center', flex: 1 }}>
-            <div className="row-gap" style={{ justifyContent: 'center', gap: 6 }}>
-              <span style={{ fontWeight: 800, fontSize: 16 }}>Неделя {selectedWeek}</span>
+          <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
+            <div className="row-gap" style={{ justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, fontSize: 'var(--fs-card-title)' }}>
+                Неделя {selectedWeek}
+              </span>
               <span className="badge badge-neutral" title="Бесконечный цикл">
-                <InfinityIcon size={12} /> цикл
+                <InfinityIcon size={13} /> цикл
               </span>
               {selectedWeek === currentWeekNo && (
                 <span className="badge badge-coral">текущая</span>
@@ -175,7 +177,7 @@ export function CalendarScreen({
             </div>
             <div
               className="label-xs"
-              style={{ color: 'var(--accent-sky-text)', fontWeight: 700, marginTop: 2 }}
+              style={{ color: 'var(--accent-sky-text)', fontWeight: 700, marginTop: 3 }}
             >
               {weekRotation.label}
             </div>
@@ -186,7 +188,7 @@ export function CalendarScreen({
             onClick={() => goToWeek(selectedWeek + 1)}
             aria-label="Следующая неделя"
           >
-            <ChevronRight size={18} />
+            <ChevronRight size={20} />
           </button>
         </div>
 
@@ -227,10 +229,10 @@ export function CalendarScreen({
             }
           }}
         >
-          {swapModeActive ? <X size={14} /> : <ArrowLeftRight size={14} />}
+          {swapModeActive ? <X size={16} /> : <ArrowLeftRight size={16} />}
           {swapModeActive
             ? 'Отменить выбор дат'
-            : 'Выбрать 2 любые даты и обменять местами'}
+            : 'Выбрать 2 любые даты и обменять'}
         </button>
       </div>
 
@@ -264,7 +266,7 @@ export function CalendarScreen({
               ✓ {swapToast}
             </span>
             <button className="label-xs" onClick={() => setSwapToast(null)}>
-              <X size={14} />
+              <X size={16} />
             </button>
           </div>
         </div>
@@ -280,7 +282,7 @@ export function CalendarScreen({
           }}
         >
           <div className="row-gap" style={{ alignItems: 'flex-start', gap: 8 }}>
-            <AlertTriangle size={16} style={{ color: 'var(--accent-amber-text)', flexShrink: 0, marginTop: 1 }} />
+            <AlertTriangle size={18} style={{ color: 'var(--accent-amber-text)', flexShrink: 0, marginTop: 2 }} />
             <span className="body-sm" style={{ color: 'var(--text-primary)' }}>
               {weekWarning}
             </span>
@@ -315,8 +317,8 @@ export function CalendarScreen({
               : day.sessionType === 'strength'
                 ? `${day.exercises?.length ?? 0} упр.${ssCount > 0 ? ` · ${ssCount} суперсет.` : ''} · превью`
                 : day.sessionType === 'bike' && bikeTpl
-                  ? `~${bikeTpl.durationMin} мин · ${bikeTpl.zoneLabel} · превью`
-                  : 'Отдых · нажми ⇄ чтобы поставить сюда тренировку'
+                  ? `~${bikeTpl.durationMin} мин · ${bikeTpl.zoneLabel}`
+                  : 'Отдых · нажми ⇄ чтобы поставить тренировку'
 
           return (
             <div
@@ -324,6 +326,7 @@ export function CalendarScreen({
               className="card clickable"
               style={{
                 padding: 14,
+                gap: 10,
                 opacity: session.status === 'skipped' ? 0.65 : 1,
                 borderWidth: isFirstSelected ? 2 : 1,
                 borderColor: isFirstSelected
@@ -341,13 +344,14 @@ export function CalendarScreen({
               }}
               onClick={() => handleCardTap(session)}
             >
-              <div className="row-between">
-                <div className="row-gap" style={{ flex: 1, minWidth: 0 }}>
+              <div className="row-between" style={{ alignItems: 'flex-start' }}>
+                <div className="row-gap" style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}>
                   <div
                     style={{
-                      width: 36,
-                      height: 36,
+                      width: 38,
+                      height: 38,
                       borderRadius: 11,
+                      marginTop: 2,
                       background:
                         day.sessionType === 'bike'
                           ? 'var(--accent-sky-soft)'
@@ -367,11 +371,11 @@ export function CalendarScreen({
                     }}
                   >
                     {day.sessionType === 'bike' ? (
-                      <Bike size={18} />
+                      <Bike size={19} />
                     ) : day.sessionType === 'strength' ? (
-                      <Dumbbell size={18} />
+                      <Dumbbell size={19} />
                     ) : (
-                      <Moon size={18} />
+                      <Moon size={19} />
                     )}
                   </div>
 
@@ -379,7 +383,7 @@ export function CalendarScreen({
                     <div
                       className="label-xs"
                       style={{
-                        color: isFirstSelected || isToday ? 'var(--accent-coral-text)' : 'var(--text-muted)',
+                        color: isFirstSelected || isToday ? 'var(--accent-coral-text)' : 'var(--text-secondary)',
                         fontWeight: isFirstSelected || isToday ? 800 : 600,
                       }}
                     >
@@ -388,18 +392,17 @@ export function CalendarScreen({
                       {isFirstSelected ? ' · ВЫБРАНО' : ''}
                     </div>
                     <div
+                      className="clamp-2"
                       style={{
                         fontWeight: 700,
-                        fontSize: 14.5,
-                        marginTop: 1,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
+                        fontSize: 'var(--fs-item-title)',
+                        lineHeight: 1.25,
+                        marginTop: 2,
                       }}
                     >
                       {title}
                     </div>
-                    <div className="label-xs" style={{ marginTop: 1 }}>
+                    <div className="label-xs" style={{ marginTop: 3 }}>
                       {metaText}
                     </div>
                   </div>
@@ -415,29 +418,31 @@ export function CalendarScreen({
                     {session.status !== 'done' && (
                       <button
                         className="btn-icon"
-                        style={{ width: 34, height: 34 }}
+                        style={{ width: 38, height: 38 }}
                         onClick={() => setRescheduleTarget(session)}
                         title="Перенести / сделать отдыхом"
                       >
-                        <ArrowLeftRight size={15} />
+                        <ArrowLeftRight size={17} />
                       </button>
                     )}
 
                     {session.status === 'done' ? (
-                      <CheckCircle2 size={21} style={{ color: 'var(--accent-mint-text)' }} />
+                      <CheckCircle2 size={22} style={{ color: 'var(--accent-mint-text)' }} />
                     ) : day.sessionType === 'strength' ? (
                       <button
                         className="btn btn-tonal btn-sm"
+                        style={{ padding: '6px 10px' }}
                         onClick={() => {
                           startScheduledStrength(session, settings.defaultGymMode)
                           onOpenActiveWorkout()
                         }}
                       >
-                        <Play size={13} /> Старт
+                        <Play size={14} /> Старт
                       </button>
                     ) : day.sessionType === 'bike' ? (
                       <button
                         className="btn btn-tonal btn-sm"
+                        style={{ padding: '6px 10px' }}
                         onClick={() => onOpenBike(bikeTpl?.id ?? day.bikeTemplateId, session.id)}
                       >
                         Лог

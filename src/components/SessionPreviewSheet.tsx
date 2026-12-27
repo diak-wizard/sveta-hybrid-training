@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Dumbbell,
+  History,
   Link2,
   Moon,
   Play,
@@ -22,11 +23,13 @@ import {
   bikeRotationForWeek,
   calculateHrZones,
   DOW_SHORT_RU,
+  formatPreviousSetsSummary,
   formatRuDate,
   getOmniSetup,
   getPreviousSessionSets,
   isoDayOfWeek,
   modeBadge,
+  modeUnit,
   MUSCLE_LABELS_RU,
   resolveBikeTemplateForSession,
   resolveSessionTitle,
@@ -135,6 +138,7 @@ export function SessionPreviewSheet({
 
     const setup = previewMode === 'omni_x1_pro' ? getOmniSetup(ex) : null
     const prevSets = getPreviousSessionSets(ex.id, previewMode, workouts, loggedSets)
+    const prevSummary = formatPreviousSetsSummary(prevSets, modeUnit(previewMode))
     const prog = analyzeProgressiveOverload({
       exercise: ex,
       gymMode: previewMode,
@@ -145,24 +149,24 @@ export function SessionPreviewSheet({
     })
 
     const inner = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        <div className="row-between" style={{ alignItems: 'flex-start' }}>
-          <div style={{ fontWeight: 700, fontSize: 14, flex: 1 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div className="row-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ fontWeight: 700, fontSize: 'var(--fs-item-title)', lineHeight: 1.25, flex: 1, minWidth: 160 }}>
             {order}. {ex.nameRu}
           </div>
           <span className="badge badge-neutral">{MUSCLE_LABELS_RU[ex.muscleGroup]}</span>
         </div>
 
         <div className="row-gap" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <span className="tabular" style={{ fontSize: 13, fontWeight: 600 }}>
+          <span className="tabular" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700 }}>
             {formatRepsSummary(slot)}
           </span>
-          <span className="label-xs">· отдых {slot.restSeconds}с</span>
-          {slot.targetRpe && <span className="label-xs">· RPE {slot.targetRpe}</span>}
+          <span className="badge badge-neutral">отдых {slot.restSeconds}с</span>
+          {slot.targetRpe && <span className="badge badge-neutral">RPE {slot.targetRpe}</span>}
         </div>
 
         {setup && (
-          <div className="label-xs" style={{ color: 'var(--accent-coral-text)', fontWeight: 600 }}>
+          <div className="label-xs" style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}>
             Omni: {setup.attachmentLabel}
             {setup.anchor !== 'none' ? ` · ${setup.anchorLabel}` : ''}
             {setup.usesBench ? ' · Скамья' : ''}
@@ -170,8 +174,15 @@ export function SessionPreviewSheet({
           </div>
         )}
 
+        {prevSummary && (
+          <div className="prev-weight-banner tabular">
+            <History size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <span>Прошлый раз: {prevSummary}</span>
+          </div>
+        )}
+
         {(previewMode === 'omni_x1_pro' ? slot.omniCue || slot.coachCue : slot.coachCue) && (
-          <div className="body-sm" style={{ fontSize: 12.5 }}>
+          <div className="body-sm">
             {previewMode === 'omni_x1_pro' && slot.omniCue
               ? `${slot.coachCue ? `${slot.coachCue} ` : ''}${slot.omniCue}`
               : slot.coachCue}
@@ -182,16 +193,17 @@ export function SessionPreviewSheet({
           <div
             className="row-gap"
             style={{
-              gap: 5,
-              fontSize: 12,
-              fontWeight: 600,
+              gap: 6,
+              fontSize: 'var(--fs-xs)',
+              fontWeight: 700,
               color:
                 prog.action === 'increase_weight'
                   ? 'var(--accent-mint-text)'
                   : 'var(--accent-sky-text)',
+              alignItems: 'flex-start',
             }}
           >
-            <TrendingUp size={13} />
+            <TrendingUp size={15} style={{ flexShrink: 0, marginTop: 2 }} />
             <span>{prog.headline}</span>
           </div>
         )}
@@ -239,14 +251,14 @@ export function SessionPreviewSheet({
                 }}
               >
                 {day.sessionType === 'bike' ? (
-                  <Bike size={20} />
+                  <Bike size={21} />
                 ) : day.sessionType === 'strength' ? (
-                  <Dumbbell size={20} />
+                  <Dumbbell size={21} />
                 ) : (
-                  <Moon size={20} />
+                  <Moon size={21} />
                 )}
               </div>
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row-gap" style={{ flexWrap: 'wrap', gap: 6 }}>
                   <span className="label-xs" style={{ fontWeight: 700 }}>
                     Нед {session.weekNo} · {dow} · {formatRuDate(session.date)}
@@ -254,11 +266,13 @@ export function SessionPreviewSheet({
                   {isToday && <span className="badge badge-coral">СЕГОДНЯ</span>}
                   {isDone && (
                     <span className="badge badge-mint">
-                      <CheckCircle2 size={11} /> ГОТОВО
+                      <CheckCircle2 size={12} /> ГОТОВО
                     </span>
                   )}
                 </div>
-                <h2 style={{ fontSize: 19, fontWeight: 800, marginTop: 2 }}>{sessionTitle}</h2>
+                <h2 style={{ fontSize: 'var(--fs-section)', fontWeight: 800, marginTop: 3 }}>
+                  {sessionTitle}
+                </h2>
                 <p className="body-sm" style={{ marginTop: 2 }}>
                   {day.sessionType === 'strength'
                     ? `${day.exercises?.length ?? 0} упр. · ${totalSets} подх. · ${day.subtitle}`
@@ -312,11 +326,11 @@ export function SessionPreviewSheet({
                 const label = block.items.length >= 3 ? `ТРИСЕТ ${block.tag}` : `СУПЕРСЕТ ${block.tag}`
                 return (
                   <div key={`ss-${block.tag}`} className="card-subtle">
-                    <div className="row-gap" style={{ gap: 6 }}>
-                      <Link2 size={14} style={{ color: 'var(--accent-coral-text)' }} />
+                    <div className="row-gap" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      <Link2 size={15} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
                       <span
                         style={{
-                          fontSize: 11.5,
+                          fontSize: 'var(--fs-eyebrow)',
                           fontWeight: 800,
                           color: 'var(--accent-coral-text)',
                           letterSpacing: '0.04em',
@@ -338,18 +352,19 @@ export function SessionPreviewSheet({
                 )
               })}
 
-              <div className="row-gap" style={{ paddingTop: 4 }}>
+              <div className="row-gap" style={{ paddingTop: 4, flexWrap: 'wrap' }}>
                 <button
                   className={`btn ${previewMode === 'omni_x1_pro' ? 'btn-primary' : 'btn-sky'}`}
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 180px' }}
                   onClick={() => onStartStrength(session, previewMode)}
                 >
-                  <Play size={16} />
+                  <Play size={17} />
                   {isDone ? `Повторить (${modeBadge(previewMode)})` : `Начать (${modeBadge(previewMode)})`}
                 </button>
                 {!isDone && (
                   <button
                     className="btn btn-outline"
+                    style={{ flex: '0 1 auto' }}
                     onClick={() => {
                       if (onRequestSwap) {
                         onClose()
@@ -359,7 +374,7 @@ export function SessionPreviewSheet({
                       }
                     }}
                   >
-                    <ArrowLeftRight size={16} />
+                    <ArrowLeftRight size={17} />
                     Перенести
                   </button>
                 )}
@@ -371,28 +386,28 @@ export function SessionPreviewSheet({
           {day.sessionType === 'bike' && bikeTpl && (
             <>
               <div className="card-subtle">
-                <div className="row-between">
+                <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
                   <span className="badge badge-sky">{bikeTpl.zoneLabel}</span>
                   <span className="row-gap label-xs tabular" style={{ gap: 4, fontWeight: 700 }}>
-                    <Clock size={13} /> {bikeTpl.durationMin} мин
+                    <Clock size={14} /> {bikeTpl.durationMin} мин
                   </span>
                 </div>
                 <div className="grid-3" style={{ marginTop: 4 }}>
                   <div>
-                    <div className="label-xs">Пульс Z2 ({settings.age}л)</div>
-                    <div className="tabular" style={{ fontWeight: 700, color: 'var(--accent-mint-text)' }}>
-                      {z2.minBpm}–{z2.maxBpm} уд/м
+                    <div className="label-xs">Пульс Z2</div>
+                    <div className="tabular" style={{ fontWeight: 800, fontSize: 'var(--fs-sm)', color: 'var(--accent-mint-text)' }}>
+                      {z2.minBpm}–{z2.maxBpm}
                     </div>
                   </div>
                   <div>
-                    <div className="label-xs">Damper PM5</div>
-                    <div className="tabular" style={{ fontWeight: 700 }}>
+                    <div className="label-xs">Damper</div>
+                    <div className="tabular" style={{ fontWeight: 800, fontSize: 'var(--fs-sm)' }}>
                       {bikeTpl.damperRange}
                     </div>
                   </div>
                   <div>
                     <div className="label-xs">Каденс</div>
-                    <div className="tabular" style={{ fontWeight: 700 }}>
+                    <div className="tabular" style={{ fontWeight: 800, fontSize: 'var(--fs-sm)' }}>
                       {bikeTpl.rpmRange}
                     </div>
                   </div>
@@ -404,8 +419,8 @@ export function SessionPreviewSheet({
                 <span className="eyebrow eyebrow-sky">Структура заезда</span>
                 {bikeTpl.phases.map((p, idx) => (
                   <div key={idx} className="row-between" style={{ alignItems: 'flex-start', paddingTop: 4 }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--fs-sm)' }}>
                         {p.label} · {p.minutes} мин
                       </div>
                       <div className="label-xs">{p.cue}</div>
@@ -415,21 +430,22 @@ export function SessionPreviewSheet({
                 ))}
               </div>
 
-              <div className="row-gap">
+              <div className="row-gap" style={{ flexWrap: 'wrap' }}>
                 <button
                   className="btn btn-sky"
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 180px' }}
                   onClick={() => {
                     onClose()
                     onOpenBike(bikeTpl.id, session.id)
                   }}
                 >
-                  <Bike size={16} />
+                  <Bike size={18} />
                   {isDone ? 'Открыть Concept2' : 'Запустить / Записать'}
                 </button>
                 {!isDone && (
                   <button
                     className="btn btn-outline"
+                    style={{ flex: '0 1 auto' }}
                     onClick={() => {
                       if (onRequestSwap) {
                         onClose()
@@ -439,7 +455,7 @@ export function SessionPreviewSheet({
                       }
                     }}
                   >
-                    <ArrowLeftRight size={16} />
+                    <ArrowLeftRight size={17} />
                     Перенести
                   </button>
                 )}
@@ -450,13 +466,15 @@ export function SessionPreviewSheet({
           {/* ─── REST DAY PREVIEW ─── */}
           {day.sessionType === 'rest' && (
             <div className="card-subtle">
-              <div style={{ fontWeight: 700, fontSize: 15 }}>Полное восстановление</div>
+              <div style={{ fontWeight: 700, fontSize: 'var(--fs-card-title)' }}>
+                Полное восстановление
+              </div>
               <p className="body-sm">
                 Заслуженный выходной после 6 тренировочных дней (4 силовые + 2 Concept2 BikeErg). Мышцы и связки восстанавливаются именно сейчас: прогулка 8–10 тыс. шагов, сон 8 ч, мягкая растяжка бёдер и плеч.
               </p>
               <button
-                className="btn btn-outline btn-sm"
-                style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                className="btn btn-outline btn-sm btn-full"
+                style={{ marginTop: 4 }}
                 onClick={() => {
                   if (onRequestSwap) {
                     onClose()
@@ -466,7 +484,7 @@ export function SessionPreviewSheet({
                   }
                 }}
               >
-                <ArrowLeftRight size={14} /> Поменять выходной с другим днём
+                <ArrowLeftRight size={16} /> Поменять выходной с другим днём
               </button>
             </div>
           )}
@@ -479,16 +497,16 @@ export function SessionPreviewSheet({
               onClick={() => onSelectSession(nextSession)}
             >
               <div className="row-between">
-                <div>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="eyebrow">
                     Следующая · {DOW_SHORT_RU[isoDayOfWeek(nextSession.date) - 1]} ·{' '}
                     {formatRuDate(nextSession.date)}
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: 14.5, marginTop: 2 }}>
+                  <div style={{ fontWeight: 700, fontSize: 'var(--fs-item-title)', marginTop: 2 }}>
                     {resolveSessionTitle(nextSession)}
                   </div>
                 </div>
-                <ArrowRight size={18} style={{ color: 'var(--accent-coral-text)' }} />
+                <ArrowRight size={20} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
               </div>
             </button>
           )}

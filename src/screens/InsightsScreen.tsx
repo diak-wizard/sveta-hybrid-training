@@ -88,13 +88,13 @@ export function InsightsScreen() {
       <div className="grid-3">
         <div className="card" style={{ padding: 12, gap: 4 }}>
           <span className="label-xs">Силовых</span>
-          <span className="tabular" style={{ fontSize: 22, fontWeight: 800 }}>
+          <span className="tabular" style={{ fontSize: 'var(--fs-metric)', fontWeight: 800 }}>
             {workouts.length}
           </span>
         </div>
         <div className="card" style={{ padding: 12, gap: 4 }}>
           <span className="label-xs">Подходов</span>
-          <span className="tabular" style={{ fontSize: 22, fontWeight: 800 }}>
+          <span className="tabular" style={{ fontSize: 'var(--fs-metric)', fontWeight: 800 }}>
             {totalWorkingSets}
           </span>
         </div>
@@ -102,7 +102,7 @@ export function InsightsScreen() {
           <span className="label-xs">BikeErg</span>
           <span
             className="tabular"
-            style={{ fontSize: 22, fontWeight: 800, color: 'var(--accent-sky-text)' }}
+            style={{ fontSize: 'var(--fs-metric)', fontWeight: 800, color: 'var(--accent-sky-text)' }}
           >
             {totalBikeMin}м
           </span>
@@ -120,8 +120,8 @@ export function InsightsScreen() {
           workouts.slice(0, 12).map((w) => (
             <div key={w.id} className="card-subtle">
               <div className="row-between">
-                <div>
-                  <div className="row-gap" style={{ gap: 6 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="row-gap" style={{ gap: 6, flexWrap: 'wrap' }}>
                     <span className="label-xs">{formatRuDate(w.startedAt.slice(0, 10))}</span>
                     <span
                       className={`badge ${w.gymMode === 'omni_x1_pro' ? 'badge-coral' : 'badge-sky'}`}
@@ -129,11 +129,13 @@ export function InsightsScreen() {
                       {modeBadge(w.gymMode)}
                     </span>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: 14, marginTop: 2 }}>{w.title}</div>
+                  <div style={{ fontWeight: 700, fontSize: 'var(--fs-item-title)', marginTop: 3 }}>
+                    {w.title}
+                  </div>
                 </div>
                 <button
                   className="btn-icon"
-                  style={{ width: 30, height: 30 }}
+                  style={{ width: 36, height: 36 }}
                   onClick={() => {
                     if (window.confirm('Удалить запись об этой тренировке?')) {
                       deleteWorkout(w.id)
@@ -141,7 +143,7 @@ export function InsightsScreen() {
                   }}
                   aria-label="Удалить тренировку"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={16} />
                 </button>
               </div>
               <div className="label-xs tabular">
@@ -161,6 +163,30 @@ export function InsightsScreen() {
       {/* Settings */}
       <div className="card">
         <h2 className="section-title">Настройки профиля</h2>
+
+        <div className="field-group">
+          <label className="field-label">Размер шрифта</label>
+          <div className="segmented segmented-3">
+            <button
+              className={`seg-option ${(settings.fontScale ?? 'large') === 'normal' ? 'active-omni' : ''}`}
+              onClick={() => updateSettings({ fontScale: 'normal' })}
+            >
+              Обычный
+            </button>
+            <button
+              className={`seg-option ${(settings.fontScale ?? 'large') === 'large' ? 'active-omni' : ''}`}
+              onClick={() => updateSettings({ fontScale: 'large' })}
+            >
+              Крупный
+            </button>
+            <button
+              className={`seg-option ${(settings.fontScale ?? 'large') === 'xlarge' ? 'active-omni' : ''}`}
+              onClick={() => updateSettings({ fontScale: 'xlarge' })}
+            >
+              Макс.
+            </button>
+          </div>
+        </div>
 
         <div className="field-group">
           <label className="field-label">Режим по умолчанию</label>
@@ -219,9 +245,11 @@ export function InsightsScreen() {
           </strong>
         </div>
 
-        <div className="row-between">
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Звук таймера отдыха</div>
+        <div className="row-between" style={{ flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 180px' }}>
+            <div style={{ fontWeight: 700, fontSize: 'var(--fs-item-title)' }}>
+              Звук таймера отдыха
+            </div>
             <div className="label-xs">Мягкий 3-нотный сигнал по окончании отдыха</div>
           </div>
           <div className="row-gap">
@@ -239,7 +267,7 @@ export function InsightsScreen() {
               onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
               aria-label="Переключить звук"
             >
-              {settings.soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+              {settings.soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
           </div>
         </div>
@@ -247,16 +275,20 @@ export function InsightsScreen() {
         <div className="divider" />
 
         {/* Backup Export / Import */}
-        <div className="row-gap">
-          <button className="btn btn-tonal btn-sm" style={{ flex: 1 }} onClick={handleExport}>
-            <Download size={14} /> Экспорт JSON
+        <div className="row-gap" style={{ flexWrap: 'wrap' }}>
+          <button
+            className="btn btn-tonal btn-sm"
+            style={{ flex: '1 1 140px' }}
+            onClick={handleExport}
+          >
+            <Download size={16} /> Экспорт JSON
           </button>
           <button
             className="btn btn-outline btn-sm"
-            style={{ flex: 1 }}
+            style={{ flex: '1 1 140px' }}
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload size={14} /> Восстановить
+            <Upload size={16} /> Восстановить
           </button>
           <input
             ref={fileInputRef}
@@ -286,8 +318,10 @@ export function InsightsScreen() {
       {/* iPhone Home Screen Install Guide */}
       <div className="card-subtle">
         <div className="row-gap">
-          <Smartphone size={17} style={{ color: 'var(--accent-coral-text)' }} />
-          <span style={{ fontWeight: 700, fontSize: 14 }}>Установка на iPhone (как приложение)</span>
+          <Smartphone size={19} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
+          <span style={{ fontWeight: 700, fontSize: 'var(--fs-item-title)' }}>
+            Установка на iPhone (как приложение)
+          </span>
         </div>
         <p className="body-sm">
           1. Открой сайт в <strong>Safari</strong>.<br />

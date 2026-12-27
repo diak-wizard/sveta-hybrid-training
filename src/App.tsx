@@ -12,6 +12,7 @@ type TabId = 'today' | 'calendar' | 'bike' | 'insights'
 
 export function App() {
   const theme = useAppStore((s) => s.settings.theme)
+  const fontScale = useAppStore((s) => s.settings.fontScale ?? 'large')
   const activeWorkout = useAppStore((s) => s.activeWorkout)
   const lastFinished = useAppStore((s) => s.lastFinishedSummary)
   const clearFinishedSummary = useAppStore((s) => s.clearFinishedSummary)
@@ -35,6 +36,10 @@ export function App() {
       meta.setAttribute('content', theme === 'dark' ? '#121316' : '#f7f5f2')
     }
   }, [theme])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font-scale', fontScale)
+  }, [fontScale])
 
   const openBike = (templateId?: string, scheduledSessionId?: string) => {
     setBikeLaunch({ templateId, scheduledSessionId })
@@ -71,28 +76,28 @@ export function App() {
           className={`tab-btn ${tab === 'today' ? 'active' : ''}`}
           onClick={() => setTab('today')}
         >
-          <Home size={20} />
+          <Home size={22} />
           <span>Сегодня</span>
         </button>
         <button
           className={`tab-btn ${tab === 'calendar' ? 'active' : ''}`}
           onClick={() => setTab('calendar')}
         >
-          <Calendar size={20} />
+          <Calendar size={22} />
           <span>План</span>
         </button>
         <button
           className={`tab-btn ${tab === 'bike' ? 'active' : ''}`}
           onClick={() => setTab('bike')}
         >
-          <Bike size={20} />
+          <Bike size={22} />
           <span>BikeErg</span>
         </button>
         <button
           className={`tab-btn ${tab === 'insights' ? 'active' : ''}`}
           onClick={() => setTab('insights')}
         >
-          <Activity size={20} />
+          <Activity size={22} />
           <span>Инсайты</span>
         </button>
       </nav>
@@ -129,7 +134,9 @@ export function App() {
                 <CheckCircle2 size={30} />
               </div>
               <span className="eyebrow eyebrow-mint">Тренировка сохранена</span>
-              <h2 style={{ fontSize: 21, fontWeight: 800 }}>{lastFinished.title}</h2>
+              <h2 style={{ fontSize: 'var(--fs-page-title)', fontWeight: 800 }}>
+                {lastFinished.title}
+              </h2>
               <div className="row-gap" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
                 <span className="badge badge-coral">{modeBadge(lastFinished.gymMode)}</span>
                 <span className="badge badge-neutral tabular">{lastFinished.durationMin} мин</span>

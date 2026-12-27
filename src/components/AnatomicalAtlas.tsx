@@ -48,14 +48,14 @@ export function AnatomicalAtlas({ anatomy }: AnatomicalAtlasProps) {
 
   return (
     <div className="card">
-      <div className="row-between">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div>
           <span className="eyebrow">Анатомия · 17 зон</span>
           <h2 className="section-title" style={{ marginTop: 2 }}>
             Карта восстановления мышц
           </h2>
         </div>
-        <div className="row-gap" style={{ gap: 6 }}>
+        <div className="row-gap" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="badge badge-mint">Свежая</span>
           <span className="badge badge-amber">Восст.</span>
           <span className="badge badge-coral">Устала</span>
@@ -286,9 +286,9 @@ export function AnatomicalAtlas({ anatomy }: AnatomicalAtlasProps) {
 
       {/* Selected Region Detail Strip */}
       <div className="card-subtle">
-        <div className="row-between">
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{active.labelRu}</div>
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+            <div style={{ fontWeight: 700, fontSize: 'var(--fs-card-title)' }}>{active.labelRu}</div>
             <div className="label-xs" style={{ marginTop: 2 }}>
               {active.hoursSinceLast === null
                 ? 'За последние дни не нагружалась'

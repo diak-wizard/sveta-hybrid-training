@@ -128,13 +128,15 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
               <span className="eyebrow">
                 {isRestDay ? 'Взять тренировку на этот день' : 'Гибкое расписание'}
               </span>
-              <h2 style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{sessionTitle}</h2>
+              <h2 style={{ fontSize: 'var(--fs-section)', fontWeight: 800, marginTop: 2 }}>
+                {sessionTitle}
+              </h2>
               <div className="label-xs" style={{ marginTop: 2 }}>
                 Дата: {sessionDow} · {formatRuDate(session.date)}
               </div>
             </div>
             <button className="btn-icon" onClick={onClose} aria-label="Закрыть">
-              <X size={18} />
+              <X size={20} />
             </button>
           </div>
 
@@ -149,7 +151,7 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                 , а её прежний день автоматически станет днём отдыха.
               </p>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {pullableWorkouts.map((wSess) => {
                   const wDay = PROGRAM_DAYS_BY_KEY[wSess.dayKey]
                   const wDow = DOW_SHORT_RU[isoDayOfWeek(wSess.date) - 1] ?? ''
@@ -161,7 +163,7 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                       style={{
                         width: '100%',
                         textAlign: 'left',
-                        padding: '11px 12px',
+                        padding: '12px 13px',
                         borderColor: isTomorrow ? 'var(--accent-coral)' : 'var(--border-subtle)',
                       }}
                       onClick={() => {
@@ -172,23 +174,21 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                       <div className="row-between">
                         <div className="row-gap" style={{ flex: 1, minWidth: 0 }}>
                           {wDay?.sessionType === 'bike' ? (
-                            <Bike size={17} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
+                            <Bike size={19} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
                           ) : (
-                            <Dumbbell size={17} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
+                            <Dumbbell size={19} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
                           )}
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <div className="row-gap" style={{ gap: 6 }}>
-                              <span style={{ fontWeight: 700, fontSize: 14 }}>
-                                {resolveSessionTitle(wSess)}
-                              </span>
+                            <div style={{ fontWeight: 700, fontSize: 'var(--fs-item-title)', lineHeight: 1.25 }}>
+                              {resolveSessionTitle(wSess)}
                             </div>
-                            <div className="label-xs" style={{ marginTop: 1 }}>
+                            <div className="label-xs" style={{ marginTop: 2 }}>
                               Стоит: {wDow} · {formatRuDate(wSess.date)}
-                              {isTomorrow ? ' (завтра)' : ''} → станет днём отдыха
+                              {isTomorrow ? ' (завтра)' : ''} → станет отдыхом
                             </div>
                           </div>
                         </div>
-                        <ArrowLeftRight size={15} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
+                        <ArrowLeftRight size={17} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
                       </div>
                     </button>
                   )
@@ -202,12 +202,12 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                 className="card-subtle"
                 style={{
                   borderColor: 'var(--accent-mint)',
-                  gap: 9,
+                  gap: 10,
                 }}
               >
-                <div className="row-gap" style={{ gap: 6 }}>
-                  <Moon size={16} style={{ color: 'var(--accent-mint-text)' }} />
-                  <span style={{ fontWeight: 800, fontSize: 14 }}>
+                <div className="row-gap" style={{ gap: 7 }}>
+                  <Moon size={18} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
+                  <span style={{ fontWeight: 800, fontSize: 'var(--fs-item-title)' }}>
                     Сделать {session.date === today ? 'сегодня' : formatRuDate(session.date)} днём отдыха
                   </span>
                 </div>
@@ -221,31 +221,31 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                     onClose()
                   }}
                 >
-                  <ArrowDownRight size={15} /> Отдых + сдвиг плана (+1 день)
+                  <ArrowDownRight size={16} /> Отдых + сдвиг плана (+1 день)
                 </button>
                 <div className="label-xs" style={{ marginTop: -4 }}>
                   Рекомендуется: эта и следующие тренировки сдвинутся на +1 день до ближайшего выходного, порядок 1→2→3→4 и 72ч между ногами сохранятся.
                 </div>
-                <div className="row-gap" style={{ gap: 6 }}>
+                <div className="row-gap" style={{ gap: 7, flexWrap: 'wrap' }}>
                   <button
                     className="btn btn-tonal btn-sm"
-                    style={{ flex: 1 }}
+                    style={{ flex: '1 1 150px' }}
                     onClick={() => {
                       makeRestDay(session.date, 'swap_nearest_rest')
                       onClose()
                     }}
                   >
-                    <ArrowLeftRight size={14} /> Обменять с выходным
+                    <ArrowLeftRight size={15} /> Обменять с выходным
                   </button>
                   <button
                     className="btn btn-danger-soft btn-sm"
-                    style={{ flex: 1 }}
+                    style={{ flex: '1 1 140px' }}
                     onClick={() => {
                       makeRestDay(session.date, 'skip')
                       onClose()
                     }}
                   >
-                    <SkipForward size={14} /> Просто пропустить
+                    <SkipForward size={15} /> Просто пропустить
                   </button>
                 </div>
               </div>
@@ -256,18 +256,18 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                   className={`seg-option ${strategy === 'swap' ? 'active-omni' : ''}`}
                   onClick={() => setStrategy('swap')}
                 >
-                  <ArrowLeftRight size={14} /> Обменять с датой
+                  <ArrowLeftRight size={15} /> Обменять с датой
                 </button>
                 <button
                   className={`seg-option ${strategy === 'combine' ? 'active-gym' : ''}`}
                   onClick={() => setStrategy('combine')}
                 >
-                  <Layers size={14} /> В тот же день
+                  <Layers size={15} /> В тот же день
                 </button>
               </div>
 
               {/* 14-day interactive picker */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                 <div className="label-xs" style={{ fontWeight: 700, marginTop: 2 }}>
                   ВЫБЕРИ ДАТУ (ТЕКУЩАЯ И СЛЕДУЮЩАЯ НЕДЕЛЯ)
                 </div>
@@ -290,7 +290,7 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                         style={{
                           width: '100%',
                           textAlign: 'left',
-                          padding: '10px 12px',
+                          padding: '11px 13px',
                           opacity: d.isCurrent ? 0.45 : 1,
                           borderColor:
                             d.hasRestOnly && !d.isCurrent
@@ -304,15 +304,15 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                         <div className="row-between">
                           <div className="row-gap" style={{ flex: 1, minWidth: 0 }}>
                             {d.hasRestOnly ? (
-                              <Moon size={16} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
+                              <Moon size={18} style={{ color: 'var(--accent-mint-text)', flexShrink: 0 }} />
                             ) : firstType === 'bike' ? (
-                              <Bike size={16} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
+                              <Bike size={18} style={{ color: 'var(--accent-sky-text)', flexShrink: 0 }} />
                             ) : (
-                              <Dumbbell size={16} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
+                              <Dumbbell size={18} style={{ color: 'var(--accent-coral-text)', flexShrink: 0 }} />
                             )}
                             <div style={{ minWidth: 0, flex: 1 }}>
                               <div className="row-gap" style={{ gap: 6, flexWrap: 'wrap' }}>
-                                <span style={{ fontWeight: 700, fontSize: 13.5 }}>
+                                <span style={{ fontWeight: 700, fontSize: 'var(--fs-sm)' }}>
                                   {d.dow} · {formatRuDate(d.date)}
                                 </span>
                                 {d.isToday && <span className="badge badge-coral">СЕГОДНЯ</span>}
@@ -321,23 +321,15 @@ export function RescheduleSheet({ session, onClose }: RescheduleSheetProps) {
                                   <span className="badge badge-mint">ОТДЫХ</span>
                                 )}
                               </div>
-                              <div
-                                className="label-xs"
-                                style={{
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  marginTop: 1,
-                                }}
-                              >
+                              <div className="label-xs clamp-2" style={{ marginTop: 2 }}>
                                 {d.summary}
                               </div>
                               {d.conflict && (
                                 <div
                                   className="row-gap label-xs"
-                                  style={{ color: 'var(--accent-amber-text)', marginTop: 3, gap: 4 }}
+                                  style={{ color: 'var(--accent-amber-text)', marginTop: 4, gap: 5, alignItems: 'flex-start' }}
                                 >
-                                  <AlertTriangle size={12} style={{ flexShrink: 0 }} />
+                                  <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
                                   <span>{d.conflict}</span>
                                 </div>
                               )}
