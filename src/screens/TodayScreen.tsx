@@ -313,17 +313,17 @@ export function TodayScreen({
               <p className="body-sm">{day.subtitle}</p>
               <div className="row-gap">
                 <button
-                  className="btn btn-tonal btn-sm"
+                  className="btn btn-primary btn-sm"
                   style={{ flex: 1 }}
-                  onClick={() => onOpenBike('bike-recovery-30')}
-                >
-                  <Bike size={15} /> Лёгкий вело-разгон
-                </button>
-                <button
-                  className="btn btn-outline btn-sm"
                   onClick={() => setRescheduleTarget(session)}
                 >
-                  <ArrowLeftRight size={14} /> Поменять
+                  <ArrowLeftRight size={14} /> Взять тренировку на сегодня
+                </button>
+                <button
+                  className="btn btn-tonal btn-sm"
+                  onClick={() => onOpenBike('bike-recovery-30')}
+                >
+                  <Bike size={15} /> Вело
                 </button>
               </div>
             </div>

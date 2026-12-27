@@ -252,4 +252,34 @@ describe('Endless Weekly Cycle & Rotating Concept2 Fat-Burn Mesocycle', () => {
     const fridaySessions = combined.filter((s) => s.date === '2026-12-25')
     expect(fridaySessions.length).toBe(2)
   })
+
+  it('swaps any two dates across weeks, inserts cascade rest day preserving workout order, and warns on back-to-back leg days', async () => {
+    const {
+      evaluateScheduleWarningForWeek,
+      generateScheduleWeeks,
+      makeDateRestDay,
+      swapAllSessionsBetweenDates,
+    } = await import('./trainingEngine')
+    const base = generateScheduleWeeks('2026-12-21', 2)
+
+    // 1. Pull Monday Week 2 (2026-12-28: 1. Спина+Грудь) onto Sunday Week 1 (2026-12-27: Отдых)
+    const pulled = swapAllSessionsBetweenDates(base, '2026-12-21', '2026-12-27', '2026-12-28')
+    expect(pulled.find((s) => s.date === '2026-12-27')?.dayKey).toBe('mon-1-back-chest')
+    expect(pulled.find((s) => s.date === '2026-12-28')?.dayKey).toBe('sun-rest')
+
+    // 2. Make Tuesday (2026-12-22: Quads) a Rest Day with cascade (+1 day shift absorbing Sunday Rest):
+    const cascaded = makeDateRestDay(base, '2026-12-21', '2026-12-22', 'cascade')
+    expect(cascaded.find((s) => s.date === '2026-12-22')?.dayKey).toBe('sun-rest')
+    expect(cascaded.find((s) => s.date === '2026-12-23')?.dayKey).toBe('tue-2-glutes-quads')
+    expect(cascaded.find((s) => s.date === '2026-12-24')?.dayKey).toBe('wed-bike-1')
+    expect(cascaded.find((s) => s.date === '2026-12-25')?.dayKey).toBe('thu-3-delts-arms')
+    expect(cascaded.find((s) => s.date === '2026-12-26')?.dayKey).toBe('fri-4-glutes-hamstrings')
+    expect(cascaded.find((s) => s.date === '2026-12-27')?.dayKey).toBe('sat-bike-2')
+    // Order & 72h leg spacing preserved -> zero coach warning!
+    expect(evaluateScheduleWarningForWeek(cascaded, 1)).toBeNull()
+
+    // 3. Swap Friday (Hamstrings) onto Wednesday (right after Tuesday Quads) -> coach warns about back-to-back leg days!
+    const backToBackLegs = swapAllSessionsBetweenDates(base, '2026-12-21', '2026-12-23', '2026-12-25')
+    expect(evaluateScheduleWarningForWeek(backToBackLegs, 1)).toContain('ног/ягодиц')
+  })
 })

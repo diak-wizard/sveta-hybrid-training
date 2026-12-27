@@ -16,11 +16,13 @@ import {
   generateScheduleWeeks,
   generateSingleScheduleWeek,
   getPreviousSessionSets,
+  makeDateRestDay,
   rescheduleScheduledSessions,
+  swapAllSessionsBetweenDates,
   todayIso,
   weekStartMonday,
 } from '../engine/trainingEngine'
-import type { RescheduleStrategy } from '../engine/trainingEngine'
+import type { RescheduleStrategy, RestDayMode } from '../engine/trainingEngine'
 import type {
   ActiveExerciseItem,
   ActiveWorkoutState,
@@ -77,7 +79,9 @@ export interface AppState {
 
   // Schedule (endless rolling weekly cycle)
   swapScheduledDates: (idA: string, idB: string) => void
+  swapDates: (dateA: string, dateB: string) => void
   rescheduleSession: (sessionId: string, targetDateIso: string, strategy?: RescheduleStrategy) => void
+  makeRestDay: (targetDateIso: string, mode?: RestDayMode) => void
   markScheduledStatus: (id: string, status: 'planned' | 'done' | 'skipped') => void
   ensureEndlessHorizon: () => void
   appendMoreWeeks: (count?: number) => void
@@ -250,6 +254,25 @@ export const useAppStore = create<AppState>()(
           }
         }),
 
+      swapDates: (dateA, dateB) =>
+        set((state) => {
+          const maxDate = dateA > dateB ? dateA : dateB
+          const hydrated = ensureEndlessScheduleHorizon(
+            state.scheduledSessions,
+            state.programStartMonday,
+            maxDate,
+            2,
+          )
+          return {
+            scheduledSessions: swapAllSessionsBetweenDates(
+              hydrated,
+              state.programStartMonday,
+              dateA,
+              dateB,
+            ),
+          }
+        }),
+
       rescheduleSession: (sessionId, targetDateIso, strategy = 'swap') =>
         set((state) => {
           // Ensure targetDateIso is inside the generated schedule horizon before swapping
@@ -267,6 +290,24 @@ export const useAppStore = create<AppState>()(
             strategy,
           )
           return { scheduledSessions: updated }
+        }),
+
+      makeRestDay: (targetDateIso, mode = 'cascade') =>
+        set((state) => {
+          const hydrated = ensureEndlessScheduleHorizon(
+            state.scheduledSessions,
+            state.programStartMonday,
+            targetDateIso,
+            2,
+          )
+          return {
+            scheduledSessions: makeDateRestDay(
+              hydrated,
+              state.programStartMonday,
+              targetDateIso,
+              mode,
+            ),
+          }
         }),
 
       markScheduledStatus: (id, status) =>

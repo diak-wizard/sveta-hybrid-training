@@ -316,6 +316,203 @@ export function rescheduleScheduledSessions(
   )
 }
 
+/**
+ * Обменивает местами ВСЕ запланированные сессии между двумя произвольными датами (включая разные недели).
+ * Например: Вс (Отдых) ⇄ Пн (1. Спина + Грудь) или Вт (Ноги) ⇄ Чт (Дельты + Руки).
+ */
+export function swapAllSessionsBetweenDates(
+  sessions: ScheduledSession[],
+  startMondayIso: string,
+  dateA: string,
+  dateB: string,
+): ScheduledSession[] {
+  if (dateA === dateB) return sessions
+  const weekA = weekNoForDate(startMondayIso, dateA)
+  const weekB = weekNoForDate(startMondayIso, dateB)
+  return sessions.map((s) => {
+    if (s.date === dateA) {
+      return {
+        ...s,
+        date: dateB,
+        weekNo: weekB,
+        status: s.status === 'skipped' ? 'planned' : s.status,
+      }
+    }
+    if (s.date === dateB) {
+      return {
+        ...s,
+        date: dateA,
+        weekNo: weekA,
+        status: s.status === 'skipped' ? 'planned' : s.status,
+      }
+    }
+    return s
+  })
+}
+
+export type RestDayMode = 'cascade' | 'swap_nearest_rest' | 'skip'
+
+/**
+ * Назначает день отдыха на любую выбранную дату `targetDateIso`, не ломая смысл программы:
+ * - 'cascade' (рекомендуется): переводит `targetDateIso` в Отдых и сдвигает все последующие
+ *   невыполненные тренировки на +1 день до ближайшего запланированного дня отдыха (поглощая его),
+ *   сохраняя точный порядок 1 → 2 → Bike → 3 → 4 → Bike и 72ч между днями ног!
+ * - 'swap_nearest_rest': обменивает `targetDateIso` с ближайшим будущим днём отдыха.
+ * - 'skip': помечает тренировку на `targetDateIso` как пропущенную (удобно при болезни), остальные дни не трогает.
+ */
+export function makeDateRestDay(
+  sessions: ScheduledSession[],
+  startMondayIso: string,
+  targetDateIso: string,
+  mode: RestDayMode = 'cascade',
+): ScheduledSession[] {
+  const onTarget = sessions.filter((s) => s.date === targetDateIso)
+  const alreadyRestOnly =
+    onTarget.length > 0 &&
+    onTarget.every((s) => PROGRAM_DAYS_BY_KEY[s.dayKey]?.sessionType === 'rest')
+  if (alreadyRestOnly) return sessions
+
+  if (mode === 'skip') {
+    return sessions.map((s) =>
+      s.date === targetDateIso && s.status !== 'done'
+        ? { ...s, status: 'skipped' }
+        : s,
+    )
+  }
+
+  // Find the nearest future Rest session after targetDateIso
+  const nearestFutureRest = sessions
+    .filter(
+      (s) =>
+        s.date > targetDateIso &&
+        PROGRAM_DAYS_BY_KEY[s.dayKey]?.sessionType === 'rest',
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+
+  if (mode === 'swap_nearest_rest') {
+    if (!nearestFutureRest) {
+      return makeDateRestDay(sessions, startMondayIso, targetDateIso, 'skip')
+    }
+    return swapAllSessionsBetweenDates(
+      sessions,
+      startMondayIso,
+      targetDateIso,
+      nearestFutureRest.date,
+    )
+  }
+
+  // 'cascade': shift every planned session in [targetDateIso .. absorbDate - 1] forward by +1 day,
+  // and place the absorbed Rest day on targetDateIso!
+  const absorbRestDate = nearestFutureRest?.date ?? addDaysIso(targetDateIso, 7)
+
+  return sessions.map((s) => {
+    if (nearestFutureRest && s.id === nearestFutureRest.id) {
+      return {
+        ...s,
+        date: targetDateIso,
+        weekNo: weekNoForDate(startMondayIso, targetDateIso),
+        status: 'planned',
+      }
+    }
+    if (
+      s.date >= targetDateIso &&
+      s.date < absorbRestDate &&
+      s.status !== 'done' &&
+      PROGRAM_DAYS_BY_KEY[s.dayKey]?.sessionType !== 'rest'
+    ) {
+      const nextDate = addDaysIso(s.date, 1)
+      return {
+        ...s,
+        date: nextDate,
+        weekNo: weekNoForDate(startMondayIso, nextDate),
+        status: s.status === 'skipped' ? 'planned' : s.status,
+      }
+    }
+    return s
+  })
+}
+
+const LEG_DAY_KEYS = new Set(['tue-2-glutes-quads', 'fri-4-glutes-hamstrings'])
+
+/**
+ * Мягкая тренерская проверка: предупреждает, если после переноса два тяжёлых дня ног/ягодиц
+ * оказались подряд (или 4+ силовых подряд без отдыха/кардио), но никогда не блокирует выбор.
+ */
+export function evaluateScheduleWarningForWeek(
+  sessions: ScheduledSession[],
+  weekNo: number,
+): string | null {
+  const weekNonRest = sessions
+    .filter(
+      (s) =>
+        s.weekNo === weekNo &&
+        s.status !== 'skipped' &&
+        PROGRAM_DAYS_BY_KEY[s.dayKey]?.sessionType !== 'rest',
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+
+  // Check back-to-back leg days
+  const legDates = weekNonRest
+    .filter((s) => LEG_DAY_KEYS.has(s.dayKey))
+    .map((s) => s.date)
+    .sort()
+  for (let i = 1; i < legDates.length; i++) {
+    const diffDays = Math.round(
+      (parseIsoDate(legDates[i]).getTime() - parseIsoDate(legDates[i - 1]).getTime()) /
+        (24 * 3600 * 1000),
+    )
+    if (diffDays <= 1) {
+      return 'Две тренировки ног/ягодиц стоят подряд — мышцам лучше ≥ 48 ч восстановления.'
+    }
+  }
+
+  // Check 4 consecutive strength days without BikeErg or Rest
+  const strengthDates = Array.from(
+    new Set(
+      weekNonRest
+        .filter((s) => PROGRAM_DAYS_BY_KEY[s.dayKey]?.sessionType === 'strength')
+        .map((s) => s.date),
+    ),
+  ).sort()
+  let streak = 1
+  for (let i = 1; i < strengthDates.length; i++) {
+    const diff = Math.round(
+      (parseIsoDate(strengthDates[i]).getTime() - parseIsoDate(strengthDates[i - 1]).getTime()) /
+        (24 * 3600 * 1000),
+    )
+    if (diff === 1) {
+      streak++
+      if (streak >= 4) {
+        return '4 силовые подряд без паузы — лучше разделить их днём Concept2 или отдыхом.'
+      }
+    } else {
+      streak = 1
+    }
+  }
+  return null
+}
+
+/**
+ * Проверяет, вызовет ли перенос конкретной сессии на `targetDateIso` конфликт ног подряд.
+ */
+export function previewMoveConflictHint(
+  sessions: ScheduledSession[],
+  startMondayIso: string,
+  sessionId: string,
+  targetDateIso: string,
+  strategy: RescheduleStrategy = 'swap',
+): string | null {
+  const simulated = rescheduleScheduledSessions(
+    sessions,
+    startMondayIso,
+    sessionId,
+    targetDateIso,
+    strategy,
+  )
+  const targetWeek = weekNoForDate(startMondayIso, targetDateIso)
+  return evaluateScheduleWarningForWeek(simulated, targetWeek)
+}
+
 // ─── HR Zones & Concept2 BikeErg Engine (Age 49 default) ──────────────────
 
 export function estimateMaxHr(age: number, override?: number | null): number {
