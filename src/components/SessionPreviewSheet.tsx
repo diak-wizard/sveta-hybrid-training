@@ -182,7 +182,7 @@ export function SessionPreviewSheet({
         )}
 
         {(previewMode === 'omni_x1_pro' ? slot.omniCue || slot.coachCue : slot.coachCue) && (
-          <div className="body-sm">
+          <div className="body-sm" style={{ color: 'var(--text-primary)' }}>
             {previewMode === 'omni_x1_pro' && slot.omniCue
               ? `${slot.coachCue ? `${slot.coachCue} ` : ''}${slot.omniCue}`
               : slot.coachCue}
@@ -194,7 +194,7 @@ export function SessionPreviewSheet({
             className="row-gap"
             style={{
               gap: 6,
-              fontSize: 'var(--fs-xs)',
+              fontSize: 'var(--fs-sm)',
               fontWeight: 700,
               color:
                 prog.action === 'increase_weight'
@@ -203,7 +203,7 @@ export function SessionPreviewSheet({
               alignItems: 'flex-start',
             }}
           >
-            <TrendingUp size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+            <TrendingUp size={17} style={{ flexShrink: 0, marginTop: 3 }} />
             <span>{prog.headline}</span>
           </div>
         )}

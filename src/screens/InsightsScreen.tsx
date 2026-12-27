@@ -86,20 +86,20 @@ export function InsightsScreen() {
 
       {/* Summary Stats */}
       <div className="grid-3">
-        <div className="card" style={{ padding: 12, gap: 4 }}>
-          <span className="label-xs">Силовых</span>
+        <div className="card" style={{ padding: '11px 9px', gap: 4 }}>
+          <span className="label-xs" style={{ fontSize: 'var(--fs-compact)' }}>Силовых</span>
           <span className="tabular" style={{ fontSize: 'var(--fs-metric)', fontWeight: 800 }}>
             {workouts.length}
           </span>
         </div>
-        <div className="card" style={{ padding: 12, gap: 4 }}>
-          <span className="label-xs">Подходов</span>
+        <div className="card" style={{ padding: '11px 9px', gap: 4 }}>
+          <span className="label-xs" style={{ fontSize: 'var(--fs-compact)' }}>Подходов</span>
           <span className="tabular" style={{ fontSize: 'var(--fs-metric)', fontWeight: 800 }}>
             {totalWorkingSets}
           </span>
         </div>
-        <div className="card" style={{ padding: 12, gap: 4 }}>
-          <span className="label-xs">BikeErg</span>
+        <div className="card" style={{ padding: '11px 9px', gap: 4 }}>
+          <span className="label-xs" style={{ fontSize: 'var(--fs-compact)' }}>BikeErg</span>
           <span
             className="tabular"
             style={{ fontSize: 'var(--fs-metric)', fontWeight: 800, color: 'var(--accent-sky-text)' }}
@@ -328,6 +328,10 @@ export function InsightsScreen() {
           2. Нажми кнопку <strong>«Поделиться»</strong> (квадрат со стрелкой вверх внизу).<br />
           3. Выбери <strong>«На экран Домой»</strong> → «Добавить». Приложение будет открываться на весь экран и работать офлайн.
         </p>
+      </div>
+
+      <div className="label-xs" style={{ textAlign: 'center', opacity: 0.8 }}>
+        Sveta Hybrid Training · v1.5 (крупный читаемый шрифт)
       </div>
     </div>
   )

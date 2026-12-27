@@ -250,14 +250,18 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
             </div>
           )}
 
-          {cueText && <div className="body-sm">{cueText}</div>}
+          {cueText && (
+            <div className="body-sm" style={{ color: 'var(--text-primary)' }}>
+              {cueText}
+            </div>
+          )}
 
           {prog.action !== 'none' && prog.headline && (
             <div
               className="row-gap"
               style={{
                 gap: 6,
-                fontSize: 'var(--fs-xs)',
+                fontSize: 'var(--fs-sm)',
                 fontWeight: 700,
                 color:
                   prog.action === 'increase_weight'
@@ -266,7 +270,7 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
                 alignItems: 'flex-start',
               }}
             >
-              <TrendingUp size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <TrendingUp size={17} style={{ flexShrink: 0, marginTop: 3 }} />
               <span>{prog.headline}</span>
             </div>
           )}

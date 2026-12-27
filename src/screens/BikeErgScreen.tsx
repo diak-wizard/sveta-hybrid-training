@@ -223,10 +223,11 @@ export function BikeErgScreen({
         {/* Compact HR Zone Reference */}
         <div className="grid-3" style={{ gap: 6 }}>
           {hrZones.slice(0, 3).map((z) => (
-            <div key={z.zone} className="card-subtle" style={{ padding: '9px 8px', gap: 3 }}>
+            <div key={z.zone} className="card-subtle" style={{ padding: '9px 7px', gap: 3 }}>
               <div
                 className="label-xs"
                 style={{
+                  fontSize: 'var(--fs-compact)',
                   fontWeight: 800,
                   color:
                     z.zone === 2
