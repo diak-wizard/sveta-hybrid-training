@@ -8,6 +8,7 @@ import {
 import { playTimerChime, unlockAudioForIos, wakeLockManager } from '../engine/audioAndWakeLock'
 import {
   analyzeProgressiveOverload,
+  applySvetaDec27Adjustment,
   computeRestAfterSetComplete,
   describeReplacementShift,
   ensureEndlessScheduleHorizon,
@@ -215,14 +216,19 @@ function buildActiveExercisesForDay(
   })
 }
 
-const initialMonday = weekStartMonday(todayIso())
+const initialToday = todayIso()
+const initialMonday = weekStartMonday(initialToday)
+const initialSchedule =
+  initialToday <= '2026-12-29'
+    ? applySvetaDec27Adjustment(generateScheduleWeeks(initialMonday, 12), initialMonday)
+    : generateScheduleWeeks(initialMonday, 12)
 
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       settings: DEFAULT_SETTINGS,
       programStartMonday: initialMonday,
-      scheduledSessions: generateScheduleWeeks(initialMonday, 12),
+      scheduledSessions: initialSchedule,
       workouts: [],
       loggedSets: [],
       bikeSessions: [],
@@ -345,10 +351,12 @@ export const useAppStore = create<AppState>()(
         }),
 
       resetScheduleFromToday: () => {
-        const monday = weekStartMonday(todayIso())
+        const today = todayIso()
+        const monday = weekStartMonday(today)
+        const base = generateScheduleWeeks(monday, 12)
         set({
           programStartMonday: monday,
-          scheduledSessions: generateScheduleWeeks(monday, 12),
+          scheduledSessions: today <= '2026-12-29' ? applySvetaDec27Adjustment(base, monday) : base,
         })
       },
 
@@ -987,12 +995,12 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'sveta-hybrid-training-v1',
-      version: 2,
+      version: 3,
       migrate: (persistedState: unknown, version: number) => {
-        const state = (persistedState ?? {}) as Record<string, unknown>
+        let state = (persistedState ?? {}) as Record<string, unknown>
         if (version < 2) {
           const monday = weekStartMonday(todayIso())
-          return {
+          state = {
             ...state,
             programStartMonday: monday,
             scheduledSessions: generateScheduleWeeks(monday, 12),
@@ -1001,6 +1009,21 @@ export const useAppStore = create<AppState>()(
               ...((state.settings as Record<string, unknown>) ?? {}),
               weeklyBikeGoalMin: 75,
             },
+          }
+        }
+        if (version < 3) {
+          const monday =
+            typeof state.programStartMonday === 'string' && state.programStartMonday
+              ? state.programStartMonday
+              : weekStartMonday(todayIso())
+          const existing = Array.isArray(state.scheduledSessions)
+            ? (state.scheduledSessions as ScheduledSession[])
+            : generateScheduleWeeks(monday, 12)
+          const hydrated = ensureEndlessScheduleHorizon(existing, monday, '2026-12-29', 8)
+          state = {
+            ...state,
+            programStartMonday: monday,
+            scheduledSessions: applySvetaDec27Adjustment(hydrated, monday),
           }
         }
         return state

@@ -231,6 +231,89 @@ export function weekNoForDate(startMondayIso: string, dateIso: string): number {
   return Math.max(1, diffWeeks + 1)
 }
 
+/**
+ * Точечная корректировка расписания 26–29 декабря 2026:
+ * - Сб 26 дек: Отдых
+ * - Вс 27 дек (сегодня): 1. Спина + Грудь
+ * - Пн 28 дек (завтра): Concept2 Z2 Аэробная база (45 мин) — Зона 2
+ * - Вт 29 дек (послезавтра): 2. Ягодицы + Квадры (Ноги)
+ * - Ср 30 дек и далее: стандартный бесконечный цикл без изменений.
+ */
+export function applySvetaDec27Adjustment(
+  sessions: ScheduledSession[],
+  startMondayIso: string,
+): ScheduledSession[] {
+  const windowDates = new Set(['2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'])
+  const canonicalIds = new Set([
+    'sched-w1-sun-rest',
+    'sched-w2-mon-1-back-chest',
+    'sched-w1-sat-bike-2',
+    'sched-w2-tue-2-glutes-quads',
+  ])
+
+  const doneByDate = new Map<string, ScheduledSession[]>()
+  const kept: ScheduledSession[] = []
+
+  for (const s of sessions) {
+    if (windowDates.has(s.date)) {
+      if (s.status === 'done') {
+        kept.push(s)
+        const list = doneByDate.get(s.date) ?? []
+        list.push(s)
+        doneByDate.set(s.date, list)
+      }
+      continue
+    }
+    if (canonicalIds.has(s.id) && s.status !== 'done') {
+      continue
+    }
+    kept.push(s)
+  }
+
+  const desired: ScheduledSession[] = [
+    {
+      id: 'sched-w1-sun-rest',
+      weekNo: weekNoForDate(startMondayIso, '2026-12-26'),
+      dayKey: 'sun-rest',
+      date: '2026-12-26',
+      status: 'planned',
+    },
+    {
+      id: 'sched-w2-mon-1-back-chest',
+      weekNo: weekNoForDate(startMondayIso, '2026-12-27'),
+      dayKey: 'mon-1-back-chest',
+      date: '2026-12-27',
+      status: 'planned',
+    },
+    {
+      id: 'sched-w1-sat-bike-2',
+      weekNo: weekNoForDate(startMondayIso, '2026-12-28'),
+      dayKey: 'sat-bike-2',
+      date: '2026-12-28',
+      status: 'planned',
+      bikeTemplateIdOverride: 'bike-z2-base-45',
+      bikeCycleLabel: 'Кардио · Зона 2 (45 мин)',
+    },
+    {
+      id: 'sched-w2-tue-2-glutes-quads',
+      weekNo: weekNoForDate(startMondayIso, '2026-12-29'),
+      dayKey: 'tue-2-glutes-quads',
+      date: '2026-12-29',
+      status: 'planned',
+    },
+  ]
+
+  const keptIds = new Set(kept.map((s) => s.id))
+  for (const item of desired) {
+    if (doneByDate.has(item.date)) continue
+    const id = keptIds.has(item.id) ? `${item.id}-adj` : item.id
+    kept.push({ ...item, id })
+    keptIds.add(id)
+  }
+
+  return kept.sort((a, b) => a.date.localeCompare(b.date))
+}
+
 export type RescheduleStrategy = 'swap' | 'combine'
 
 /**

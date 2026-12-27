@@ -282,4 +282,31 @@ describe('Endless Weekly Cycle & Rotating Concept2 Fat-Burn Mesocycle', () => {
     const backToBackLegs = swapAllSessionsBetweenDates(base, '2026-12-21', '2026-12-23', '2026-12-25')
     expect(evaluateScheduleWarningForWeek(backToBackLegs, 1)).toContain('ног/ягодиц')
   })
+
+  it('applies Dec 27 schedule transition cleanly: Sun Chest+Back, Mon Zone 2, Tue Legs, Wed+ normal', async () => {
+    const {
+      applySvetaDec27Adjustment,
+      generateScheduleWeeks,
+      resolveBikeTemplateForSession,
+    } = await import('./trainingEngine')
+
+    const base = generateScheduleWeeks('2026-12-21', 3)
+    const adjusted = applySvetaDec27Adjustment(base, '2026-12-21')
+
+    expect(adjusted.find((s) => s.date === '2026-12-26')?.dayKey).toBe('sun-rest')
+    expect(adjusted.find((s) => s.date === '2026-12-27')?.dayKey).toBe('mon-1-back-chest')
+
+    const monBike = adjusted.find((s) => s.date === '2026-12-28')!
+    expect(monBike.dayKey).toBe('sat-bike-2')
+    expect(resolveBikeTemplateForSession(monBike)?.id).toBe('bike-z2-base-45')
+
+    expect(adjusted.find((s) => s.date === '2026-12-29')?.dayKey).toBe('tue-2-glutes-quads')
+    // From Wed Dec 30 onwards: standard schedule untouched
+    expect(adjusted.find((s) => s.date === '2026-12-30')?.dayKey).toBe('wed-bike-1')
+    expect(adjusted.find((s) => s.date === '2026-12-31')?.dayKey).toBe('thu-3-delts-arms')
+    expect(adjusted.find((s) => s.date === '2027-01-01')?.dayKey).toBe('fri-4-glutes-hamstrings')
+    expect(adjusted.find((s) => s.date === '2027-01-02')?.dayKey).toBe('sat-bike-2')
+    expect(adjusted.find((s) => s.date === '2027-01-03')?.dayKey).toBe('sun-rest')
+    expect(adjusted.find((s) => s.date === '2027-01-04')?.dayKey).toBe('mon-1-back-chest')
+  })
 })
