@@ -6,6 +6,7 @@ import {
   History,
   Info,
   Link2,
+  NotebookPen,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -26,6 +27,7 @@ import {
   getOmniSetup,
   getPreviousSessionSets,
   modeUnit,
+  todayIso,
 } from '../engine/trainingEngine'
 import { useAppStore } from '../store/useAppStore'
 import type { ActiveExerciseItem } from '../types/models'
@@ -80,6 +82,7 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
   const settings = useAppStore((s) => s.settings)
   const workouts = useAppStore((s) => s.workouts)
   const loggedSets = useAppStore((s) => s.loggedSets)
+  const exerciseNotes = useAppStore((s) => s.exerciseNotes)
 
   const switchActiveMode = useAppStore((s) => s.switchActiveMode)
   const updateActiveSet = useAppStore((s) => s.updateActiveSet)
@@ -97,6 +100,8 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
   const clearRestTimer = useAppStore((s) => s.clearRestTimer)
   const finishActiveWorkout = useAppStore((s) => s.finishActiveWorkout)
   const cancelActiveWorkout = useAppStore((s) => s.cancelActiveWorkout)
+  const saveExerciseNote = useAppStore((s) => s.saveExerciseNote)
+  const deleteExerciseNote = useAppStore((s) => s.deleteExerciseNote)
 
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [wakeLocked, setWakeLocked] = useState(false)
@@ -105,6 +110,7 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
   const [showOverview, setShowOverview] = useState(false)
   const [expandedCueIds, setExpandedCueIds] = useState<Record<string, boolean>>({})
   const [expandedCompletedIds, setExpandedCompletedIds] = useState<Record<string, boolean>>({})
+  const [editingNoteIds, setEditingNoteIds] = useState<Record<string, boolean>>({})
   const chimeFiredForEndAt = useRef<number | null>(null)
 
   // Always-On Screen while active workout screen is mounted
@@ -375,44 +381,179 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
             </button>
           </div>
 
-          {/* Collapsible Exercise Instructions & Omni Setup (collapsed by default) */}
-          {hasInstructions && (
-            <>
-              <button
-                type="button"
-                className={`cue-toggle-btn ${isCueExpanded ? 'open' : ''}`}
-                onClick={() =>
-                  setExpandedCueIds((prev) => ({
-                    ...prev,
-                    [item.rowId]: !prev[item.rowId],
-                  }))
-                }
-                aria-expanded={isCueExpanded}
-              >
-                <Info size={15} />
-                <span>{setup ? 'Инструкция и сетап' : 'Инструкция'}</span>
-                {isCueExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
+          {/* Action pills row: Collapsible Instructions + Personal Diary Note */}
+          {(() => {
+            const savedNote = exerciseNotes[ex.id]
+            const hasSavedNote = Boolean(savedNote?.text.trim())
+            const isEditingNote = Boolean(editingNoteIds[item.rowId])
+            const formatDayMonth = (iso: string) =>
+              iso.length >= 10 ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
+            const noteDateShort = savedNote?.updatedAt
+              ? formatDayMonth(savedNote.updatedAt.slice(0, 10))
+              : ''
+            const todayShort = formatDayMonth(todayIso())
 
-              {isCueExpanded && (
-                <div className="cue-panel">
-                  {setup && (
-                    <div className="label-xs" style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}>
-                      Omni: {setup.attachmentLabel}
-                      {setup.anchor !== 'none' ? ` · ${setup.anchorLabel}` : ''}
-                      {setup.usesBench ? ' · Скамья' : ''}
-                      {setup.defaultMode === 'assisted' ? ' · Assisted' : ''}
-                    </div>
+            return (
+              <>
+                <div className="row-gap" style={{ flexWrap: 'wrap', gap: 7 }}>
+                  {hasInstructions && (
+                    <button
+                      type="button"
+                      className={`cue-toggle-btn ${isCueExpanded ? 'open' : ''}`}
+                      onClick={() =>
+                        setExpandedCueIds((prev) => ({
+                          ...prev,
+                          [item.rowId]: !prev[item.rowId],
+                        }))
+                      }
+                      aria-expanded={isCueExpanded}
+                    >
+                      <Info size={15} />
+                      <span>{setup ? 'Инструкция и сетап' : 'Инструкция'}</span>
+                      {isCueExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </button>
                   )}
-                  {cueText && (
-                    <div className="body-sm" style={{ color: 'var(--text-primary)' }}>
-                      {cueText}
-                    </div>
+
+                  {!hasSavedNote && !isEditingNote && (
+                    <button
+                      type="button"
+                      className="cue-toggle-btn"
+                      onClick={() =>
+                        setEditingNoteIds((prev) => ({
+                          ...prev,
+                          [item.rowId]: true,
+                        }))
+                      }
+                    >
+                      <NotebookPen size={15} />
+                      <span>Заметка</span>
+                    </button>
                   )}
                 </div>
-              )}
-            </>
-          )}
+
+                {hasInstructions && isCueExpanded && (
+                  <div className="cue-panel">
+                    {setup && (
+                      <div className="label-xs" style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}>
+                        Omni: {setup.attachmentLabel}
+                        {setup.anchor !== 'none' ? ` · ${setup.anchorLabel}` : ''}
+                        {setup.usesBench ? ' · Скамья' : ''}
+                        {setup.defaultMode === 'assisted' ? ' · Assisted' : ''}
+                      </div>
+                    )}
+                    {cueText && (
+                      <div className="body-sm" style={{ color: 'var(--text-primary)' }}>
+                        {cueText}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Saved personal diary note — always visible next time on this exercise */}
+                {hasSavedNote && !isEditingNote && (
+                  <div className="diary-note-banner">
+                    <div className="row-between" style={{ gap: 8 }}>
+                      <span
+                        className="row-gap label-xs"
+                        style={{ color: 'var(--accent-amber-text)', fontWeight: 800, gap: 5 }}
+                      >
+                        <NotebookPen size={15} />
+                        Моя заметка{noteDateShort ? ` · ${noteDateShort}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        className="label-xs"
+                        style={{
+                          color: 'var(--accent-amber-text)',
+                          fontWeight: 800,
+                          padding: '3px 8px',
+                          borderRadius: 8,
+                          background: 'var(--bg-surface)',
+                        }}
+                        onClick={() =>
+                          setEditingNoteIds((prev) => ({
+                            ...prev,
+                            [item.rowId]: true,
+                          }))
+                        }
+                      >
+                        Дополнить
+                      </button>
+                    </div>
+                    <div className="diary-note-text">{savedNote?.text}</div>
+                  </div>
+                )}
+
+                {/* Inline auto-saving diary editor */}
+                {isEditingNote && (
+                  <div className="diary-editor">
+                    <div className="row-between">
+                      <span
+                        className="row-gap label-xs"
+                        style={{ color: 'var(--accent-amber-text)', fontWeight: 800, gap: 5 }}
+                      >
+                        <NotebookPen size={15} />
+                        Дневник по упражнению
+                      </span>
+                      <span className="label-xs" style={{ opacity: 0.85 }}>
+                        Сохраняется автоматически
+                      </span>
+                    </div>
+                    <textarea
+                      className="diary-textarea"
+                      rows={3}
+                      placeholder="Например: сиденье на 4, локти ближе к корпусу, в следующий раз попробовать +1..."
+                      value={savedNote?.text ?? ''}
+                      onChange={(e) => saveExerciseNote(ex.id, e.target.value)}
+                    />
+                    <div className="row-gap" style={{ flexWrap: 'wrap', gap: 7 }}>
+                      <button
+                        type="button"
+                        className="btn btn-tonal btn-sm"
+                        onClick={() => {
+                          const cur = savedNote?.text ?? ''
+                          const prefix = cur.trim().length > 0 ? `${cur.trimEnd()}\n${todayShort}: ` : `${todayShort}: `
+                          saveExerciseNote(ex.id, prefix)
+                        }}
+                      >
+                        + {todayShort}
+                      </button>
+                      {hasSavedNote && (
+                        <button
+                          type="button"
+                          className="btn btn-danger-soft btn-sm"
+                          onClick={() => {
+                            if (window.confirm('Удалить заметку к этому упражнению?')) {
+                              deleteExerciseNote(ex.id)
+                              setEditingNoteIds((prev) => ({
+                                ...prev,
+                                [item.rowId]: false,
+                              }))
+                            }
+                          }}
+                        >
+                          Очистить
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-mint btn-sm"
+                        style={{ marginLeft: 'auto' }}
+                        onClick={() =>
+                          setEditingNoteIds((prev) => ({
+                            ...prev,
+                            [item.rowId]: false,
+                          }))
+                        }
+                      >
+                        Готово
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )
+          })()}
 
           {/* Previous workout weight summary — always clearly visible! */}
           {prevSummary && (

@@ -29,6 +29,7 @@ import type {
   ActiveWorkoutState,
   BikeSession,
   BikeWorkoutKind,
+  ExerciseNote,
   LoggedSet,
   ScheduledSession,
   UserSettings,
@@ -72,12 +73,17 @@ export interface AppState {
   workouts: Workout[]
   loggedSets: LoggedSet[]
   bikeSessions: BikeSession[]
+  exerciseNotes: Record<string, ExerciseNote>
   activeWorkout: ActiveWorkoutState
   lastFinishedSummary: Workout | null
 
   // Settings & theme
   updateSettings: (patch: Partial<UserSettings>) => void
   clearFinishedSummary: () => void
+
+  // Personal exercise diary notes (persisted per exercise across workouts)
+  saveExerciseNote: (exerciseId: string, text: string) => void
+  deleteExerciseNote: (exerciseId: string) => void
 
   // Schedule (endless rolling weekly cycle)
   swapScheduledDates: (idA: string, idB: string) => void
@@ -233,6 +239,7 @@ export const useAppStore = create<AppState>()(
       workouts: [],
       loggedSets: [],
       bikeSessions: [],
+      exerciseNotes: {},
       activeWorkout: EMPTY_ACTIVE_WORKOUT,
       lastFinishedSummary: null,
 
@@ -251,6 +258,28 @@ export const useAppStore = create<AppState>()(
         }),
 
       clearFinishedSummary: () => set({ lastFinishedSummary: null }),
+
+      saveExerciseNote: (exerciseId, text) =>
+        set((state) => {
+          const next = { ...state.exerciseNotes }
+          if (text.trim().length === 0) {
+            delete next[exerciseId]
+          } else {
+            next[exerciseId] = {
+              exerciseId,
+              text,
+              updatedAt: new Date().toISOString(),
+            }
+          }
+          return { exerciseNotes: next }
+        }),
+
+      deleteExerciseNote: (exerciseId) =>
+        set((state) => {
+          const next = { ...state.exerciseNotes }
+          delete next[exerciseId]
+          return { exerciseNotes: next }
+        }),
 
       swapScheduledDates: (idA, idB) =>
         set((state) => {
@@ -971,6 +1000,7 @@ export const useAppStore = create<AppState>()(
             workouts: s.workouts,
             loggedSets: s.loggedSets,
             bikeSessions: s.bikeSessions,
+            exerciseNotes: s.exerciseNotes,
           },
           null,
           2,
@@ -992,6 +1022,10 @@ export const useAppStore = create<AppState>()(
             workouts: Array.isArray(parsed.workouts) ? parsed.workouts : state.workouts,
             loggedSets: Array.isArray(parsed.loggedSets) ? parsed.loggedSets : state.loggedSets,
             bikeSessions: Array.isArray(parsed.bikeSessions) ? parsed.bikeSessions : state.bikeSessions,
+            exerciseNotes:
+              parsed.exerciseNotes && typeof parsed.exerciseNotes === 'object'
+                ? { ...state.exerciseNotes, ...parsed.exerciseNotes }
+                : state.exerciseNotes,
           }))
           return { ok: true }
         } catch {
@@ -1001,7 +1035,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'sveta-hybrid-training-v1',
-      version: 4,
+      version: 5,
       migrate: (persistedState: unknown, version: number) => {
         let state = (persistedState ?? {}) as Record<string, unknown>
         if (version < 2) {
@@ -1043,6 +1077,15 @@ export const useAppStore = create<AppState>()(
             },
           }
         }
+        if (version < 5) {
+          state = {
+            ...state,
+            exerciseNotes:
+              state.exerciseNotes && typeof state.exerciseNotes === 'object'
+                ? state.exerciseNotes
+                : {},
+          }
+        }
         return state
       },
       partialize: (state) => ({
@@ -1052,6 +1095,7 @@ export const useAppStore = create<AppState>()(
         workouts: state.workouts,
         loggedSets: state.loggedSets,
         bikeSessions: state.bikeSessions,
+        exerciseNotes: state.exerciseNotes,
         activeWorkout: state.activeWorkout,
       }),
     },

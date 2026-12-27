@@ -199,6 +199,12 @@ export interface Workout {
   substitutions?: WorkoutSubstitution[]
 }
 
+export interface ExerciseNote {
+  exerciseId: string
+  text: string
+  updatedAt: string // ISO timestamp
+}
+
 export interface BikeSession {
   id: string
   scheduledSessionId?: string

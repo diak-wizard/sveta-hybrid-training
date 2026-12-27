@@ -800,6 +800,53 @@ button {
   gap: 6px;
 }
 
+.diary-note-banner {
+  background: var(--accent-amber-soft);
+  border: 1px solid var(--accent-amber);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diary-note-text {
+  font-size: var(--fs-sm);
+  line-height: 1.42;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diary-editor {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--accent-amber);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diary-textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--fs-input);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.diary-textarea:focus {
+  outline: none;
+  border-color: var(--accent-amber);
+}
+
 .completed-sets-summary {
   width: 100%;
   display: flex;

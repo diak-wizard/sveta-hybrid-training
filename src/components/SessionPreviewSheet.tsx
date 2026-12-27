@@ -100,6 +100,7 @@ export function SessionPreviewSheet({
   const settings = useAppStore((s) => s.settings)
   const workouts = useAppStore((s) => s.workouts)
   const loggedSets = useAppStore((s) => s.loggedSets)
+  const exerciseNotes = useAppStore((s) => s.exerciseNotes)
 
   const [previewMode, setPreviewMode] = useState<WorkoutMode>(settings.defaultGymMode)
   const [showReschedule, setShowReschedule] = useState(false)
@@ -180,6 +181,21 @@ export function SessionPreviewSheet({
             <span>Прошлый раз: {prevSummary}</span>
           </div>
         )}
+
+        {(() => {
+          const savedNote = exerciseNotes[ex.id]
+          if (!savedNote?.text.trim()) return null
+          const iso = savedNote.updatedAt?.slice(0, 10) ?? ''
+          const noteDate = iso.length >= 10 ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
+          return (
+            <div className="diary-note-banner">
+              <div className="label-xs" style={{ color: 'var(--accent-amber-text)', fontWeight: 800 }}>
+                ✎ Моя заметка{noteDate ? ` · ${noteDate}` : ''}
+              </div>
+              <div className="diary-note-text">{savedNote.text}</div>
+            </div>
+          )
+        })()}
 
         {(previewMode === 'omni_x1_pro' ? slot.omniCue || slot.coachCue : slot.coachCue) && (
           <div className="body-sm" style={{ color: 'var(--text-primary)' }}>

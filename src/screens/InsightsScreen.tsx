@@ -331,7 +331,7 @@ export function InsightsScreen() {
       </div>
 
       <div className="label-xs" style={{ textAlign: 'center', opacity: 0.8 }}>
-        Sveta Hybrid Training · v1.6 (таймер отдыха сверху · компактные карточки)
+        Sveta Hybrid Training · v1.7 (дневник заметок к упражнениям)
       </div>
     </div>
   )
