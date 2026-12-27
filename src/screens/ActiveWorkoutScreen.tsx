@@ -102,7 +102,9 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
   const [wakeLocked, setWakeLocked] = useState(false)
   const [swapRowId, setSwapRowId] = useState<string | null>(null)
   const [showAddPicker, setShowAddPicker] = useState(false)
-  const [showOverview, setShowOverview] = useState(true)
+  const [showOverview, setShowOverview] = useState(false)
+  const [expandedCueIds, setExpandedCueIds] = useState<Record<string, boolean>>({})
+  const [expandedCompletedIds, setExpandedCompletedIds] = useState<Record<string, boolean>>({})
   const chimeFiredForEndAt = useRef<number | null>(null)
 
   // Always-On Screen while active workout screen is mounted
@@ -151,6 +153,7 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
   const restLeftSec = aw.restTimerEndAt
     ? Math.max(0, Math.ceil((aw.restTimerEndAt - nowMs) / 1000))
     : 0
+  const restClockLabel = `${Math.floor(restLeftSec / 60)}:${String(restLeftSec % 60).padStart(2, '0')}`
   const restProgressPct =
     aw.restTimerEndAt && aw.restTimerTotalSec > 0
       ? Math.max(0, Math.min(100, (restLeftSec / aw.restTimerTotalSec) * 100))
@@ -194,14 +197,166 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
         ? `${item.coachCue ? `${item.coachCue} ` : ''}${item.omniCue}`
         : item.coachCue || ex.techniqueHint
 
+    const hasInstructions = Boolean(setup || cueText)
+    const isCueExpanded = Boolean(expandedCueIds[item.rowId])
+
+    const indexedSets = item.sets.map((s, setIdx) => ({
+      s,
+      setIdx,
+      prevForSet: !s.isWarmup ? prevSets[setIdx] : undefined,
+    }))
+    const completedEntries = indexedSets.filter((e) => e.s.completed)
+    const pendingEntries = indexedSets.filter((e) => !e.s.completed)
+    const isCompletedExpanded = Boolean(expandedCompletedIds[item.rowId])
+    const completedSummaryText = completedEntries
+      .map(({ s }) => {
+        const w = s.weight.trim() || '0'
+        const r = s.reps.trim() || String(s.targetReps)
+        return `${w}×${r}`
+      })
+      .join(' · ')
+    const showSetHeaders = pendingEntries.length > 0 || isCompletedExpanded
+
+    const renderSetEntry = ({
+      s,
+      prevForSet,
+    }: {
+      s: ActiveExerciseItem['sets'][number]
+      setIdx: number
+      prevForSet: (typeof prevSets)[number] | undefined
+    }) => {
+      const prevWeightStr = prevForSet && prevForSet.weight > 0 ? formatNum(prevForSet.weight) : null
+      const currentWeightNum = parseFloat(s.weight.replace(',', '.'))
+      const canApplyPrev =
+        Boolean(prevForSet && prevForSet.weight > 0 && !s.completed) &&
+        (Number.isNaN(currentWeightNum) || Math.abs(currentWeightNum - (prevForSet?.weight ?? 0)) >= 0.05)
+
+      return (
+        <div
+          key={s.id}
+          style={{
+            opacity: s.completed ? 0.8 : 1,
+            transition: 'opacity 0.15s ease',
+          }}
+        >
+          <div className="set-grid">
+            <div style={{ textAlign: 'center' }}>
+              <span
+                className={`badge ${s.isSpecialSet ? 'badge-amber' : 'badge-neutral'} tabular`}
+                style={{ padding: '5px 8px' }}
+              >
+                {s.setIndex}
+              </span>
+            </div>
+
+            <input
+              className="set-input"
+              type="text"
+              inputMode="decimal"
+              placeholder={prevWeightStr ?? unit}
+              value={s.weight}
+              onChange={(e) =>
+                updateActiveSet(item.rowId, s.id, { weight: e.target.value })
+              }
+            />
+
+            <input
+              className="set-input"
+              type="text"
+              inputMode="numeric"
+              placeholder={String(s.targetReps)}
+              value={s.reps}
+              onChange={(e) =>
+                updateActiveSet(item.rowId, s.id, { reps: e.target.value })
+              }
+            />
+
+            <button
+              className={`set-check-btn ${s.completed ? 'done' : ''}`}
+              onClick={() => toggleSetCompleted(item.rowId, s.id)}
+              aria-label="Отметить подход"
+            >
+              <Check size={20} strokeWidth={2.8} />
+            </button>
+          </div>
+
+          {/* Per-set previous workout weight & reps reference */}
+          {prevForSet && (prevForSet.weight > 0 || prevForSet.reps > 0) && (
+            <div className="prev-set-row tabular">
+              <span>
+                Прошлый раз: {formatNum(prevForSet.weight)} {unit} × {prevForSet.reps}
+                {prevForSet.rpe ? ` · RPE ${prevForSet.rpe}` : ''}
+              </span>
+              {canApplyPrev && (
+                <button
+                  className="prev-set-apply-btn"
+                  onClick={() =>
+                    updateActiveSet(item.rowId, s.id, {
+                      weight: formatNum(prevForSet.weight).replace(',', '.'),
+                    })
+                  }
+                >
+                  Взять {formatNum(prevForSet.weight)}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Special 5th-set / pyramid cue */}
+          {s.isSpecialSet && (
+            <div
+              className="label-xs"
+              style={{
+                color: 'var(--accent-amber-text)',
+                fontWeight: 700,
+                marginTop: 5,
+              }}
+            >
+              Спец-подход: цель {s.targetReps} повт. (смотри инструкцию выше)
+            </div>
+          )}
+
+          {/* 1-tap RPE selector per set */}
+          <div className="rpe-row">
+            <span className="label-xs" style={{ fontWeight: 700, minWidth: 32 }}>
+              RPE
+            </span>
+            {RPE_OPTIONS.map((r) => (
+              <button
+                key={r}
+                className={rpePillClass(r, s.rpe === r)}
+                onClick={() =>
+                  updateActiveSet(item.rowId, s.id, {
+                    rpe: s.rpe === r ? null : r,
+                  })
+                }
+              >
+                {r}
+              </button>
+            ))}
+            {item.sets.length > 1 && !s.completed && (
+              <button
+                className="label-xs"
+                style={{ marginLeft: 'auto', padding: '4px 10px', fontWeight: 700 }}
+                onClick={() => removeSetFromExercise(item.rowId, s.id)}
+                title="Убрать подход"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        </div>
+      )
+    }
+
     return (
       <div
         key={item.rowId}
         className={insideSuperset ? 'card-subtle' : 'card'}
         style={{ gap: 11, padding: insideSuperset ? 13 : 15 }}
       >
-        {/* Exercise Title & Setup */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {/* Exercise Title & Collapsible Instructions */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
           <div className="row-between" style={{ alignItems: 'flex-start' }}>
             <div style={{ fontWeight: 800, fontSize: 'var(--fs-card-title)', lineHeight: 1.25, flex: 1, minWidth: 0 }}>
               {index + 1}. {ex.nameRu}
@@ -220,13 +375,43 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
             </button>
           </div>
 
-          {setup && (
-            <div className="label-xs" style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}>
-              Omni: {setup.attachmentLabel}
-              {setup.anchor !== 'none' ? ` · ${setup.anchorLabel}` : ''}
-              {setup.usesBench ? ' · Скамья' : ''}
-              {setup.defaultMode === 'assisted' ? ' · Assisted' : ''}
-            </div>
+          {/* Collapsible Exercise Instructions & Omni Setup (collapsed by default) */}
+          {hasInstructions && (
+            <>
+              <button
+                type="button"
+                className={`cue-toggle-btn ${isCueExpanded ? 'open' : ''}`}
+                onClick={() =>
+                  setExpandedCueIds((prev) => ({
+                    ...prev,
+                    [item.rowId]: !prev[item.rowId],
+                  }))
+                }
+                aria-expanded={isCueExpanded}
+              >
+                <Info size={15} />
+                <span>{setup ? 'Инструкция и сетап' : 'Инструкция'}</span>
+                {isCueExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+
+              {isCueExpanded && (
+                <div className="cue-panel">
+                  {setup && (
+                    <div className="label-xs" style={{ color: 'var(--accent-coral-text)', fontWeight: 700 }}>
+                      Omni: {setup.attachmentLabel}
+                      {setup.anchor !== 'none' ? ` · ${setup.anchorLabel}` : ''}
+                      {setup.usesBench ? ' · Скамья' : ''}
+                      {setup.defaultMode === 'assisted' ? ' · Assisted' : ''}
+                    </div>
+                  )}
+                  {cueText && (
+                    <div className="body-sm" style={{ color: 'var(--text-primary)' }}>
+                      {cueText}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           {/* Previous workout weight summary — always clearly visible! */}
@@ -250,12 +435,6 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
             </div>
           )}
 
-          {cueText && (
-            <div className="body-sm" style={{ color: 'var(--text-primary)' }}>
-              {cueText}
-            </div>
-          )}
-
           {prog.action !== 'none' && prog.headline && (
             <div
               className="row-gap"
@@ -276,142 +455,56 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
           )}
         </div>
 
-        {/* Column headers */}
-        <div className="set-grid label-xs" style={{ fontWeight: 700, textAlign: 'center' }}>
-          <span>#</span>
-          <span>{aw.gymMode === 'omni_x1_pro' ? 'Магн.' : 'Кг'}</span>
-          <span>Повт.</span>
-          <span>✓</span>
-        </div>
+        {/* Auto-collapsed completed sets summary bar */}
+        {completedEntries.length > 0 && (
+          <button
+            type="button"
+            className="completed-sets-summary"
+            onClick={() =>
+              setExpandedCompletedIds((prev) => ({
+                ...prev,
+                [item.rowId]: !prev[item.rowId],
+              }))
+            }
+            aria-expanded={isCompletedExpanded}
+          >
+            <div className="completed-sets-summary-main">
+              <span className="completed-sets-summary-title">
+                <Check size={16} strokeWidth={2.8} />
+                {pendingEntries.length === 0
+                  ? `Все подходы выполнены (${item.sets.length}/${item.sets.length})`
+                  : `Выполнено ${completedEntries.length} из ${item.sets.length}`}
+              </span>
+              {completedSummaryText && (
+                <span className="completed-sets-summary-meta tabular">
+                  {completedSummaryText} {unit}
+                </span>
+              )}
+            </div>
+            <span className="row-gap" style={{ gap: 3, fontSize: 'var(--fs-xs)', fontWeight: 800, flexShrink: 0 }}>
+              {isCompletedExpanded ? 'Свернуть' : 'Открыть'}
+              {isCompletedExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </span>
+          </button>
+        )}
 
-        {/* Sets */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {item.sets.map((s, setIdx) => {
-            const prevForSet = !s.isWarmup ? prevSets[setIdx] : undefined
-            const prevWeightStr = prevForSet && prevForSet.weight > 0 ? formatNum(prevForSet.weight) : null
-            const currentWeightNum = parseFloat(s.weight.replace(',', '.'))
-            const canApplyPrev =
-              Boolean(prevForSet && prevForSet.weight > 0 && !s.completed) &&
-              (Number.isNaN(currentWeightNum) || Math.abs(currentWeightNum - (prevForSet?.weight ?? 0)) >= 0.05)
+        {/* Column headers (hidden when all sets are completed and collapsed) */}
+        {showSetHeaders && (
+          <div className="set-grid label-xs" style={{ fontWeight: 700, textAlign: 'center' }}>
+            <span>#</span>
+            <span>{aw.gymMode === 'omni_x1_pro' ? 'Магн.' : 'Кг'}</span>
+            <span>Повт.</span>
+            <span>✓</span>
+          </div>
+        )}
 
-            return (
-              <div
-                key={s.id}
-                style={{
-                  opacity: s.completed ? 0.78 : 1,
-                  transition: 'opacity 0.15s ease',
-                }}
-              >
-                <div className="set-grid">
-                  <div style={{ textAlign: 'center' }}>
-                    <span
-                      className={`badge ${s.isSpecialSet ? 'badge-amber' : 'badge-neutral'} tabular`}
-                      style={{ padding: '5px 8px' }}
-                    >
-                      {s.setIndex}
-                    </span>
-                  </div>
-
-                  <input
-                    className="set-input"
-                    type="text"
-                    inputMode="decimal"
-                    placeholder={prevWeightStr ?? unit}
-                    value={s.weight}
-                    onChange={(e) =>
-                      updateActiveSet(item.rowId, s.id, { weight: e.target.value })
-                    }
-                  />
-
-                  <input
-                    className="set-input"
-                    type="text"
-                    inputMode="numeric"
-                    placeholder={String(s.targetReps)}
-                    value={s.reps}
-                    onChange={(e) =>
-                      updateActiveSet(item.rowId, s.id, { reps: e.target.value })
-                    }
-                  />
-
-                  <button
-                    className={`set-check-btn ${s.completed ? 'done' : ''}`}
-                    onClick={() => toggleSetCompleted(item.rowId, s.id)}
-                    aria-label="Отметить подход"
-                  >
-                    <Check size={20} strokeWidth={2.8} />
-                  </button>
-                </div>
-
-                {/* Per-set previous workout weight & reps reference */}
-                {prevForSet && (prevForSet.weight > 0 || prevForSet.reps > 0) && (
-                  <div className="prev-set-row tabular">
-                    <span>
-                      Прошлый раз: {formatNum(prevForSet.weight)} {unit} × {prevForSet.reps}
-                      {prevForSet.rpe ? ` · RPE ${prevForSet.rpe}` : ''}
-                    </span>
-                    {canApplyPrev && (
-                      <button
-                        className="prev-set-apply-btn"
-                        onClick={() =>
-                          updateActiveSet(item.rowId, s.id, {
-                            weight: formatNum(prevForSet.weight).replace(',', '.'),
-                          })
-                        }
-                      >
-                        Взять {formatNum(prevForSet.weight)}
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Special 5th-set / pyramid cue */}
-                {s.isSpecialSet && (
-                  <div
-                    className="label-xs"
-                    style={{
-                      color: 'var(--accent-amber-text)',
-                      fontWeight: 700,
-                      marginTop: 5,
-                    }}
-                  >
-                    Спец-подход: цель {s.targetReps} повт. (смотри технику выше)
-                  </div>
-                )}
-
-                {/* 1-tap RPE selector per set */}
-                <div className="rpe-row">
-                  <span className="label-xs" style={{ fontWeight: 700, minWidth: 32 }}>
-                    RPE
-                  </span>
-                  {RPE_OPTIONS.map((r) => (
-                    <button
-                      key={r}
-                      className={rpePillClass(r, s.rpe === r)}
-                      onClick={() =>
-                        updateActiveSet(item.rowId, s.id, {
-                          rpe: s.rpe === r ? null : r,
-                        })
-                      }
-                    >
-                      {r}
-                    </button>
-                  ))}
-                  {item.sets.length > 1 && !s.completed && (
-                    <button
-                      className="label-xs"
-                      style={{ marginLeft: 'auto', padding: '4px 10px', fontWeight: 700 }}
-                      onClick={() => removeSetFromExercise(item.rowId, s.id)}
-                      title="Убрать подход"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        {/* Sets (completed shown only when expanded; pending always shown) */}
+        {(isCompletedExpanded || pendingEntries.length > 0) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {isCompletedExpanded && completedEntries.map(renderSetEntry)}
+            {pendingEntries.map(renderSetEntry)}
+          </div>
+        )}
 
         {/* Footer actions: +Set, Fast Replacement, 1-tap Superset link/unlink */}
         <div className="row-gap" style={{ flexWrap: 'wrap', gap: 7, paddingTop: 2 }}>
@@ -472,98 +565,100 @@ export function ActiveWorkoutScreen({ onMinimize, onFinished }: ActiveWorkoutScr
 
   return (
     <div className="active-workout-overlay">
-      {/* Sticky Top Header */}
-      <div className="active-header">
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="row-gap" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <span className="badge badge-coral tabular">{elapsedLabel}</span>
-            <span className="badge badge-mint tabular">
-              {totalCompletedSets}/{totalPlannedSets} подх.
-            </span>
-            {wakeLocked && (
-              <span className="label-xs" title="Экран не гаснет во время тренировки">
-                <Sun size={13} style={{ verticalAlign: 'middle' }} /> On
+      {/* Pinned Top Header + Live Rest Timer (always visible while scrolling) */}
+      <div className="active-sticky-top">
+        <div className="active-header">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="row-gap" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <span className="badge badge-coral tabular">{elapsedLabel}</span>
+              <span className="badge badge-mint tabular">
+                {totalCompletedSets}/{totalPlannedSets} подх.
               </span>
-            )}
+              {aw.restTimerEndAt && (
+                <span className="badge badge-coral tabular" style={{ fontWeight: 800 }}>
+                  <Timer size={13} /> {restClockLabel}
+                </span>
+              )}
+              {wakeLocked && (
+                <span className="label-xs" title="Экран не гаснет во время тренировки">
+                  <Sun size={13} style={{ verticalAlign: 'middle' }} /> On
+                </span>
+              )}
+            </div>
+            <div
+              style={{
+                fontWeight: 800,
+                fontSize: 'var(--fs-card-title)',
+                marginTop: 4,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {aw.title}
+            </div>
           </div>
-          <div
-            style={{
-              fontWeight: 800,
-              fontSize: 'var(--fs-card-title)',
-              marginTop: 4,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {aw.title}
+
+          <div className="row-gap" style={{ gap: 6, flexShrink: 0 }}>
+            <button
+              className="btn btn-mint btn-sm"
+              onClick={() => {
+                if (
+                  totalCompletedSets === 0 &&
+                  !window.confirm('Пока нет отмеченных подходов. Всё равно завершить?')
+                ) {
+                  return
+                }
+                finishActiveWorkout()
+                onFinished()
+              }}
+            >
+              Финиш
+            </button>
+            <button className="btn-icon" onClick={onMinimize} aria-label="Свернуть">
+              <ChevronDown size={18} />
+            </button>
           </div>
         </div>
 
-        <div className="row-gap" style={{ gap: 6, flexShrink: 0 }}>
-          <button
-            className="btn btn-mint btn-sm"
-            onClick={() => {
-              if (
-                totalCompletedSets === 0 &&
-                !window.confirm('Пока нет отмеченных подходов. Всё равно завершить?')
-              ) {
-                return
-              }
-              finishActiveWorkout()
-              onFinished()
-            }}
-          >
-            Финиш
-          </button>
-          <button className="btn-icon" onClick={onMinimize} aria-label="Свернуть">
-            <ChevronDown size={18} />
-          </button>
-        </div>
+        {/* Live Rest Timer Banner — pinned right below header */}
+        {aw.restTimerEndAt && (
+          <div className="rest-banner">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="row-between" style={{ alignItems: 'baseline' }}>
+                <span
+                  className="label-xs"
+                  style={{
+                    fontWeight: 700,
+                    color: 'var(--accent-coral-text)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {aw.restTimerLabel}
+                </span>
+                <span className="rest-countdown-big tabular">{restClockLabel}</span>
+              </div>
+              <div className="rest-progress-track">
+                <div className="rest-progress-fill" style={{ width: `${restProgressPct}%` }} />
+              </div>
+            </div>
+
+            <div className="row-gap" style={{ gap: 5, flexShrink: 0 }}>
+              <button className="btn btn-tonal btn-sm" style={{ padding: '6px 9px' }} onClick={() => adjustRestTimer(-15)}>
+                -15
+              </button>
+              <button className="btn btn-tonal btn-sm" style={{ padding: '6px 9px' }} onClick={() => adjustRestTimer(15)}>
+                +15
+              </button>
+              <button className="btn-icon" style={{ width: 38, height: 38 }} onClick={clearRestTimer} aria-label="Пропустить отдых">
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-
-      {/* Live Rest Timer Banner */}
-      {aw.restTimerEndAt && (
-        <div className="rest-banner">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="row-between">
-              <span
-                className="label-xs"
-                style={{
-                  fontWeight: 700,
-                  color: 'var(--accent-coral-text)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {aw.restTimerLabel}
-              </span>
-              <span
-                className="tabular"
-                style={{ fontWeight: 800, fontSize: 'var(--fs-metric)', color: 'var(--accent-coral-text)', flexShrink: 0 }}
-              >
-                {Math.floor(restLeftSec / 60)}:{String(restLeftSec % 60).padStart(2, '0')}
-              </span>
-            </div>
-            <div className="rest-progress-track">
-              <div className="rest-progress-fill" style={{ width: `${restProgressPct}%` }} />
-            </div>
-          </div>
-
-          <div className="row-gap" style={{ gap: 5, flexShrink: 0 }}>
-            <button className="btn btn-tonal btn-sm" style={{ padding: '6px 9px' }} onClick={() => adjustRestTimer(-15)}>
-              -15
-            </button>
-            <button className="btn btn-tonal btn-sm" style={{ padding: '6px 9px' }} onClick={() => adjustRestTimer(15)}>
-              +15
-            </button>
-            <button className="btn-icon" style={{ width: 38, height: 38 }} onClick={clearRestTimer} aria-label="Пропустить отдых">
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Scrollable Workout Content */}
       <div
